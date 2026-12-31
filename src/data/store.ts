@@ -131,4 +131,6 @@ export function confirmShare(logId: string, sent: boolean) {
 export const saveSettings = (settings: Settings) => set({ ...db, settings })
 export const resetDemo = () => set({ ...fresh(), settings: db.settings })
 export const startEmpty = () => set({ ...db, leads: [], properties: [], followUps: [], logs: [] })
+/** Removes everything, including the broker's own details. */
+export const wipe = () => set({ leads: [], properties: [], followUps: [], logs: [], settings: defaultSettings() })
 export const replaceData = (next: Db) => set(complete(next))

@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { fromTabs, toTabs } from '@/domain/sheet'
 import { clearPhotos, getPhoto, putPhoto } from '../photos'
-import { getDb, replaceData, startEmpty, subscribe } from '../store'
+import { getDb, replaceData, startEmpty, subscribe, wipe } from '../store'
 import {
   binPhoto, createSheet, downloadPhoto, findSheet, GoogleError, listPhotos, photoFolder, readStamp, readTabs,
   uploadPhoto, writeTabs,
@@ -18,12 +18,14 @@ export interface SyncState {
   email?: string
   sheetId?: string
   message?: string
+  /** Sign-out was stopped because something is not saved yet. */
+  stuck?: boolean
 }
 
 let state: SyncState = { enabled: false, status: 'signed_out' }
 const listeners = new Set<() => void>()
 function show(next: Partial<SyncState>) {
-  state = { ...state, message: undefined, ...next }
+  state = { ...state, message: undefined, stuck: false, ...next }
   listeners.forEach((l) => l())
 }
 export const useSync = () =>
@@ -173,6 +175,21 @@ function schedule() {
   timer = setTimeout(() => void run(() => push()), 1500)
 }
 
+async function clearDevice() {
+  applying = true
+  wipe()
+  applying = false
+  await clearPhotos().catch(() => {})
+}
+
+/** True only when everything on this device is also in the broker's Drive. */
+async function saveEverything(): Promise<boolean> {
+  clearTimeout(timer)
+  if (link()?.dirty) await push()
+  else await photos(await token())
+  return !link()?.dirty && state.status !== 'choose'
+}
+
 async function connect(user: User) {
   current = user
   const known = link()
@@ -188,16 +205,14 @@ async function connect(user: User) {
     return show({ status: 'saved' })
   }
   // A different person on this device must never receive the previous broker's records.
-  if (known && known.owner !== user.sub) {
-    applying = true
-    startEmpty()
-    applying = false
-    await clearPhotos().catch(() => {})
-  }
+  if (known && known.owner !== user.sub) await clearDevice()
   write(LINK, { owner: user.sub, stamp: '', dirty: false } satisfies Link)
   const existing = await findSheet(await token())
   if (!existing) return show({ status: 'first_time', sheetId: undefined })
   setLink({ sheetId: existing })
+  // With nothing on this device there is nothing to choose between.
+  const { leads, properties, followUps } = getDb()
+  if (!leads.length && !properties.length && !followUps.length) return pull()
   show({ status: 'choose', sheetId: existing })
 }
 
@@ -230,16 +245,42 @@ export const retry = () => run(async () => {
 
 export const signIn = () => location.assign('/api/auth/login')
 
-/** disconnect also cancels the app's access at Google, on every device. */
-export const signOut = (disconnect = false) =>
+/**
+ * Saves to Drive, signs out, then removes the records from this device.
+ * disconnect also cancels the app's access at Google, on every device.
+ * keep signs out without removing anything, for when saving is not possible.
+ */
+export const signOut = ({ disconnect = false, keep = false } = {}) =>
   run(async () => {
+    const known = link()
+    // Records that were never in a Sheet exist only here, so they stay.
+    let clear = !keep && !!known?.sheetId && !!known.stamp
+    if (clear) {
+      let safe = false
+      try {
+        safe = await saveEverything()
+      } catch {
+        // Reported below.
+      }
+      if (!safe) {
+        return show({
+          status: state.status === 'choose' ? 'choose' : 'error', stuck: true,
+          message: 'You are still signed in, because not everything is saved to your Drive yet.',
+        })
+      }
+    }
     const res = await fetch('/api/auth/logout', { method: 'POST', body: JSON.stringify({ disconnect }) })
     if (!res.ok) throw new Error('Could not sign out. Try again when you are online.')
     access = undefined
     current = undefined
     clearTimeout(timer)
-    if (link()) setLink({ signedOut: true })
-    show({ status: 'signed_out', email: undefined })
+    // A change made while signing out has not been saved.
+    clear &&= !link()?.dirty
+    if (clear) {
+      localStorage.removeItem(LINK)
+      await clearDevice()
+    } else if (link()) setLink({ signedOut: true })
+    show({ status: 'signed_out', email: undefined, sheetId: clear ? undefined : link()?.sheetId })
   })
 
 const problems: Record<string, string> = {

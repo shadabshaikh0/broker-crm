@@ -4,11 +4,13 @@ import { Empty, KindBadge, Page, Panel, Row } from '@/components/common'
 import { Photo } from '@/components/Photo'
 import { VisitPanel } from '@/components/VisitPanel'
 import { VisitButton } from '@/components/VisitButton'
-import { PropertyForm, statusLabel } from '@/components/PropertyForm'
+import { PropertyForm } from '@/components/PropertyForm'
+import { StatusBand } from '@/components/StatusCard'
 import { Button } from '@/components/ui/button'
 import { touchProperty, useDb } from '@/data/store'
 import { formatPrice } from '@/domain/format'
 import { matchesForProperty, type MatchKind } from '@/domain/matching'
+import { propertyStatus } from '@/domain/status'
 import { formatDue } from '@/lib/dates'
 
 const groups: [MatchKind, string][] = [['exact', 'Exact matches'], ['near', 'Near matches'], ['verify', 'Needs verification']]
@@ -28,9 +30,10 @@ export function PropertyDetail() {
     <Page
       title={property.name}
       eyebrow={`${property.locality} · ${property.bhk} BHK${property.carpet ? ` · ${property.carpet} sq. ft.` : ''}`}
-      subtitle={`${formatPrice(property)} · ${statusLabel[property.status]}`}
+      subtitle={formatPrice(property)}
       action={<Button variant="outline" className="h-10" onClick={() => setEditing(true)}>Edit</Button>}
     >
+      <StatusBand status={propertyStatus(property)} className="min-h-11 rounded-2xl text-sm" />
       {!!property.photoIds?.length && (
         <div className="flex snap-x gap-2 overflow-x-auto">
           {property.photoIds.map((pid, i) => (

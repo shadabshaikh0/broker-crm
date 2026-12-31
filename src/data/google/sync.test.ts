@@ -164,14 +164,40 @@ describe('sheet sync', () => {
     await settle()
     expect(drive.get('f-p1')!.binned).toBe(true)
   })
+  it('stays signed in when the latest change cannot be saved', async () => {
+    expired = true
+    addFlat('Unsaved Flat')
+    await sync.signOut()
+    expect(store.getDb().properties.map((p) => p.name)).toContain('Unsaved Flat')
+    expired = false
+    await open('asha')
+    await sync.retry()
+    expect(sheetText()).toContain('Unsaved Flat')
+  })
+  it('saves, clears the phone, and brings everything back on the next sign-in', async () => {
+    phone.set('p2', photo('hall'))
+    store.saveProperty({ ...flatNamed('Maple Nest'), photoIds: ['p2'] })
+    store.saveSettings({ ...store.getDb().settings, brokerName: 'Asha' })
+    const names = store.getDb().properties.map((p) => p.name).sort()
+    // Signing out straight away, before the delayed save has run.
+    await sync.signOut()
+    expect(store.getDb().properties).toEqual([])
+    expect(store.getDb().settings.brokerName).toBe('')
+    expect(phone.size).toBe(0)
+    expect(drive.get('f-p2')!.binned).toBeUndefined()
+    await settle()
+    expect(sheetText()).toContain('Maple Nest')
+    await open('asha')
+    expect(store.getDb().properties.map((p) => p.name).sort()).toEqual(names)
+    expect(store.getDb().settings.brokerName).toBe('Asha')
+    expect(await phone.get('p2')!.text()).toBe('hall')
+  })
   it('never gives one broker the other broker’s records', async () => {
     await sync.signOut()
     user = undefined
     file = undefined
     tabs = {}
-    phone.set('asha-only', photo('private'))
     await open('bala')
-    expect(phone.size).toBe(0)
     expect(store.getDb().properties).toEqual([])
     await sync.createMySheet(true)
     expect(sheetText()).not.toContain('Maple Nest')

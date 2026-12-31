@@ -7,12 +7,14 @@ import { LeadForm } from '@/components/LeadForm'
 import { Photo } from '@/components/Photo'
 import { VisitButton } from '@/components/VisitButton'
 import { VisitPanel } from '@/components/VisitPanel'
+import { StatusBand } from '@/components/StatusCard'
 import { SharePanel } from '@/components/SharePanel'
 import { Button } from '@/components/ui/button'
 import { NativeSelect } from '@/components/ui/native-select'
 import { touchLead, useDb } from '@/data/store'
 import { formatInr, formatPrice } from '@/domain/format'
 import { matchesForLead, type MatchKind } from '@/domain/matching'
+import { leadStatus } from '@/domain/status'
 import type { Property, Stage } from '@/domain/types'
 import { cn } from '@/lib/utils'
 import { formatDue } from '@/lib/dates'
@@ -48,6 +50,7 @@ export function LeadDetail() {
       subtitle={[r.localities.join(' · '), r.parking && 'Parking', r.readyToMove && 'Ready'].filter(Boolean).join(' · ')}
       action={<Button variant="outline" className="h-10" onClick={() => setPanel('edit')}>Edit</Button>}
     >
+      <StatusBand status={leadStatus(lead, followUps)} className="min-h-11 rounded-2xl text-sm" />
       <div className="flex flex-wrap items-center gap-2">
         <Button asChild variant="outline" className="h-10"><a href={`tel:+${lead.phone}`}>Call +{lead.phone}</a></Button>
         <NativeSelect aria-label="Stage" value={lead.stage} onChange={(e) => touchLead(lead.id, { stage: e.target.value as Stage })}>
