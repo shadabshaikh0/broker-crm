@@ -3,3 +3,6 @@ dist
 *.zip
 .DS_Store
 .env*
+.dev.vars
+.wrangler
+.claude
