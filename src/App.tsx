@@ -1,6 +1,8 @@
 import { Building2, CalendarCheck, ListTodo, Plus, Settings as SettingsIcon, UserRound, Users } from 'lucide-react'
 import { useEffect } from 'react'
 import { BrowserRouter, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+import { useSync } from '@/data/google/sync'
+import { useStarted } from '@/data/store'
 import { SyncBanner } from '@/components/SyncPanel'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
@@ -12,6 +14,7 @@ import { Profile } from '@/screens/Profile'
 import { Properties } from '@/screens/Properties'
 import { PropertyDetail } from '@/screens/PropertyDetail'
 import { Settings } from '@/screens/Settings'
+import { Welcome } from '@/screens/Welcome'
 
 const nav = [
   ['/', 'Today', ListTodo],
@@ -28,6 +31,10 @@ function Shell() {
   useEffect(() => {
     window.scrollTo(0, 0)
   }, [pathname])
+  const started = useStarted()
+  const { email } = useSync()
+  // Profile stays reachable, to show what happened if signing in failed.
+  if (!started && !email && pathname !== '/profile') return <Welcome />
 
   return (
     <div className="min-h-dvh md:pl-56">

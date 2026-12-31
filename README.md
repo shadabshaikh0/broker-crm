@@ -25,7 +25,7 @@ npm test
 npm run build
 ```
 
-Without Google settings the app works on the device only, with fictional sample data. To turn on sign-in, follow [SETUP-google.md](SETUP-google.md). Secrets go in `.dev.vars` (never committed) and in Cloudflare.
+Without Google settings the app works on the device only. A new device starts on a welcome screen, where you can try fictional sample data. To turn on sign-in, follow [SETUP-google.md](SETUP-google.md). Secrets go in `.dev.vars` (never committed) and in Cloudflare.
 
 ## Deploy
 Cloudflare Workers Builds deploys every push to `main`.
@@ -33,7 +33,7 @@ Cloudflare Workers Builds deploys every push to `main`.
 - Build command: `npm run build`
 - Deploy command: `npx wrangler deploy`
 
-Run `npm test` before merging; the build does not run tests.
+The build runs the tests first, so a failing test stops the deploy.
 
 ## Layout
 | Folder | Contents |

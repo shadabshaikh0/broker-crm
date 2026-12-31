@@ -98,9 +98,8 @@ const sheetText = () => JSON.stringify(tabs)
 
 // The steps build on each other, like one broker's session.
 describe('sheet sync', () => {
-  it('creates an empty sheet without the sample data', async () => {
+  it('creates an empty sheet for a new broker without asking', async () => {
     await open('asha')
-    await sync.createMySheet(false)
     expect(file).toBe('sheet1')
     expect(sheetText()).not.toContain('Green Heights')
   })

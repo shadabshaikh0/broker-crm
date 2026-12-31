@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { fromTabs, toTabs } from '@/domain/sheet'
 import { clearPhotos, getPhoto, putPhoto } from '../photos'
-import { getDb, replaceData, startEmpty, subscribe, wipe } from '../store'
+import { getDb, markStarted, replaceData, startEmpty, subscribe, wipe } from '../store'
 import {
   binPhoto, createSheet, downloadPhoto, findSheet, GoogleError, listPhotos, photoFolder, readStamp, readTabs,
   uploadPhoto, writeTabs,
@@ -206,24 +206,28 @@ async function connect(user: User) {
   }
   // A different person on this device must never receive the previous broker's records.
   if (known && known.owner !== user.sub) await clearDevice()
+  applying = true
+  markStarted()
+  applying = false
   write(LINK, { owner: user.sub, stamp: '', dirty: false } satisfies Link)
   const existing = await findSheet(await token())
-  if (!existing) return show({ status: 'first_time', sheetId: undefined })
-  setLink({ sheetId: existing })
   // With nothing on this device there is nothing to choose between.
   const { leads, properties, followUps } = getDb()
-  if (!leads.length && !properties.length && !followUps.length) return pull()
+  const nothingHere = !leads.length && !properties.length && !followUps.length
+  if (!existing) return nothingHere ? newSheet(true) : show({ status: 'first_time', sheetId: undefined })
+  setLink({ sheetId: existing })
+  if (nothingHere) return pull()
   show({ status: 'choose', sheetId: existing })
 }
 
-export const createMySheet = (copyThisDevice: boolean) =>
-  run(async () => {
-    show({ status: 'working' })
-    const sheetId = await createSheet(await token())
-    if (!copyThisDevice) startEmpty()
-    setLink({ sheetId, dirty: true })
-    await push(true)
-  })
+async function newSheet(copyThisDevice: boolean) {
+  show({ status: 'working' })
+  const sheetId = await createSheet(await token())
+  if (!copyThisDevice) startEmpty()
+  setLink({ sheetId, dirty: true })
+  await push(true)
+}
+export const createMySheet = (copyThisDevice: boolean) => run(() => newSheet(copyThisDevice))
 
 export const loadFromSheet = () => run(pull)
 export const keepThisDevice = () => run(() => push(true))
