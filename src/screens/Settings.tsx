@@ -1,6 +1,5 @@
-import { ChevronLeft, Download, Upload } from 'lucide-react'
+import { Download, Upload } from 'lucide-react'
 import { useState, type ChangeEvent, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
 import { Chips, Page } from '@/components/common'
 import { Section } from '@/components/Section'
 import { Button } from '@/components/ui/button'
@@ -51,9 +50,6 @@ export function Settings() {
 
   return (
     <Page title="Settings">
-      <Link to="/profile" className="press mb-2 inline-flex min-h-11 items-center gap-1 text-sm font-bold text-primary">
-        <ChevronLeft className="size-4" aria-hidden /> Profile
-      </Link>
       <div className="stagger-grid grid items-start gap-3 lg:grid-cols-2">
         <Section title="Your areas" hint="The places you deal in. Tap one to remove it.">
           <div className="flex flex-wrap gap-2">
