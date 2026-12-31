@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { BROKER_ID, createSeed, rahulRequirement } from '@/data/seed'
 import { matchesForLead, matchesForProperty, matchOne } from './matching'
 import type { Lead, Property } from './types'
-import { draftMessage, normalizePhone, signature, visitMessage, whatsappUrl } from './whatsapp'
+import { cardFacts, draftMessage, normalizePhone, signature, visitMessage, whatsappUrl } from './whatsapp'
 
 const settings = { toleranceEnabled: true, tolerancePercent: 10 }
 const { properties } = createSeed()
@@ -85,5 +85,15 @@ describe('whatsapp', () => {
   })
   it('builds an encoded link', () => {
     expect(whatsappUrl('9876543210', 'a & b')).toBe('https://wa.me/919876543210?text=a%20%26%20b')
+  })
+})
+
+describe('flat pictures', () => {
+  it('carry no private owner details, and are numbered in the message', () => {
+    const [a, b] = createSeed().properties
+    const secret = { ...a, ownerName: 'Secret Owner', ownerPhone: '9999999999', brokerage: 'secret fee', internalNotes: 'secret note' }
+    expect(JSON.stringify(cardFacts(secret))).not.toMatch(/secret|9999999999/i)
+    expect(draftMessage('Rahul', [a, b])).toContain(`*2. ${b.name}`)
+    expect(draftMessage('Rahul', [a])).not.toContain('1. ')
   })
 })

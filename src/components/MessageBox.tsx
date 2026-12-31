@@ -8,6 +8,9 @@ export function MessageBox(props: {
   phone: string
   initial: string
   onOpened?: () => void
+  openLabel?: string
+  /** Extra ways to send the message as it currently reads. */
+  extra?: (message: string) => ReactNode
   children?: ReactNode
 }) {
   const [message, setMessage] = useState(props.initial)
@@ -31,8 +34,9 @@ export function MessageBox(props: {
           window.open(whatsappUrl(props.phone, message), '_blank', 'noopener,noreferrer')
           props.onOpened?.()
         }}>
-        Open WhatsApp
+        {props.openLabel ?? 'Open WhatsApp'}
       </Button>
+      {props.extra?.(message)}
       <Button variant="outline" className="h-11 w-full" onClick={copy}>Copy message</Button>
       <p role="status" className="text-sm text-muted-foreground">{copied}</p>
     </div>

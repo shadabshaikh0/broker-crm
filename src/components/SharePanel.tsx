@@ -5,11 +5,17 @@ import type { Lead, Property } from '@/domain/types'
 import { draftMessage, signature } from '@/domain/whatsapp'
 import { FollowUpForm } from './FollowUpForm'
 import { MessageBox } from './MessageBox'
+import { PhotoShare } from './PhotoShare'
 
 export function SharePanel({ lead, properties, onDone }: { lead: Lead; properties: Property[]; onDone: () => void }) {
   const { settings } = useDb()
   const [logId, setLogId] = useState('')
   const [sent, setSent] = useState(false)
+
+  // One record per sharing session, whether text, pictures or both were sent.
+  const opened = () => {
+    if (!logId) setLogId(logShare(lead.id, properties.map((p) => p.id)))
+  }
 
   if (sent)
     return (
@@ -24,7 +30,9 @@ export function SharePanel({ lead, properties, onDone }: { lead: Lead; propertie
     <MessageBox
       phone={lead.phone}
       initial={draftMessage(lead.name, properties, signature(settings))}
-      onOpened={() => setLogId(logShare(lead.id, properties.map((p) => p.id)))}
+      onOpened={opened}
+      openLabel="Send message"
+      extra={(message) => <PhotoShare properties={properties} signature={signature(settings)} message={message} onShared={opened} />}
     >
       {logId && (
         <div className="space-y-2 rounded-lg border bg-muted p-3">
