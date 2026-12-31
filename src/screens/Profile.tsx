@@ -37,6 +37,9 @@ export function Profile() {
 
       </div>
       <DisconnectGoogle />
+      <p className="mt-4 text-center">
+        <a href="/privacy.html" className="inline-flex min-h-11 items-center text-sm text-muted-foreground underline">Privacy policy</a>
+      </p>
     </Page>
   )
 }

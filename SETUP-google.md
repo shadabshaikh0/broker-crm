@@ -28,8 +28,14 @@ You do these once. Button names may differ slightly. Type secrets only into Clou
 2. Turn on two-step verification for Cloudflare and GitHub.
 3. Merge the branch into `main` and deploy.
 
+## 5. Publish the Google app (ends the 7-day sign-in)
+1. In **Google Auth Platform → Branding**, leave the logo empty. Adding a logo, or showing your app name, needs brand verification and a domain you own.
+2. Under **Audience**, choose **Publish app**.
+
+With only these non-sensitive permissions, Google's pages indicate no review is needed and no test user list applies. Sign in once more after publishing, so the new sign-in is not tied to the 7-day limit.
+
 ## Good to know
-- Sign-in lasts 30 days from the last use. **While the Google app is in Testing, it ends after 7 days.** Publishing it may need your own domain and a privacy policy.
+- Sign-in lasts 30 days from the last use. **While the Google app is in Testing, it ends after 7 days.**
 - Changing `COOKIE_KEY` signs everyone out.
 - "Sign out" saves to Drive first, then removes the records from the phone. Brokers still need a screen lock.
 - Photos are saved to a "Broker CRM photos" folder in the broker's Drive. A removed photo goes to the Drive bin.
