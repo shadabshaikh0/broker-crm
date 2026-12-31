@@ -1,0 +1,131 @@
+import { useSyncExternalStore } from 'react'
+import type { CommunicationLog, FollowUp, Lead, Property, Settings } from '@/domain/types'
+import { BROKER_ID, createSeed, LOCALITIES } from './seed'
+
+export interface Db {
+  leads: Lead[]
+  properties: Property[]
+  followUps: FollowUp[]
+  logs: CommunicationLog[]
+  settings: Settings
+}
+
+const KEY = 'broker-crm-demo-v1'
+const defaultSettings = (): Settings => ({
+  brokerName: '', businessName: '', brokerPhone: '', localities: [...LOCALITIES],
+  toleranceEnabled: true, tolerancePercent: 10,
+})
+
+/** Fills settings added after the data was saved. */
+function complete(saved: Db): Db {
+  const settings = { ...defaultSettings(), ...saved.settings }
+  if (settings.brokerName === 'Demo Broker') settings.brokerName = ''
+  return { ...saved, settings }
+}
+
+const fresh = (): Db => ({
+  ...createSeed(),
+  logs: [],
+  settings: defaultSettings(),
+})
+
+function load(): Db {
+  try {
+    const saved = localStorage.getItem(KEY)
+    if (saved) return complete(JSON.parse(saved) as Db)
+  } catch {
+    // Unreadable or blocked storage: start from the demo data.
+  }
+  return fresh()
+}
+
+let db = load()
+const listeners = new Set<() => void>()
+
+function set(next: Db) {
+  db = next
+  try {
+    localStorage.setItem(KEY, JSON.stringify(db))
+  } catch {
+    // Keep working in memory.
+  }
+  listeners.forEach((l) => l())
+}
+
+export const useDb = () =>
+  useSyncExternalStore(
+    (l) => (listeners.add(l), () => listeners.delete(l)),
+    () => db,
+  )
+
+const now = () => new Date().toISOString()
+export const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7)
+
+function upsert<T extends { id: string }>(list: T[], item: T): T[] {
+  return list.some((x) => x.id === item.id)
+    ? list.map((x) => (x.id === item.id ? item : x))
+    : [item, ...list]
+}
+
+export type LeadInput = Omit<Lead, 'id' | 'brokerId' | 'createdAt' | 'updatedAt'> & { id?: string }
+export type PropertyInput = Omit<Property, 'id' | 'brokerId' | 'createdAt' | 'updatedAt'> & { id?: string }
+
+export function saveLead(input: LeadInput): string {
+  const old = db.leads.find((l) => l.id === input.id)
+  const lead: Lead = {
+    ...input,
+    id: old?.id ?? newId(),
+    brokerId: BROKER_ID,
+    createdAt: old?.createdAt ?? now(),
+    updatedAt: now(),
+  }
+  set({ ...db, leads: upsert(db.leads, lead) })
+  return lead.id
+}
+
+export function saveProperty(input: PropertyInput): string {
+  const old = db.properties.find((p) => p.id === input.id)
+  const property: Property = {
+    ...input,
+    id: old?.id ?? newId(),
+    brokerId: BROKER_ID,
+    createdAt: old?.createdAt ?? now(),
+    updatedAt: now(),
+  }
+  set({ ...db, properties: upsert(db.properties, property) })
+  return property.id
+}
+
+/** Changes that must not count as an edit for "new matches". */
+export function touchLead(id: string, patch: Partial<Lead>) {
+  set({ ...db, leads: db.leads.map((l) => (l.id === id ? { ...l, ...patch } : l)) })
+}
+
+export function touchProperty(id: string, patch: Partial<Property>) {
+  set({ ...db, properties: db.properties.map((p) => (p.id === id ? { ...p, ...patch } : p)) })
+}
+
+export function saveFollowUp(f: FollowUp) {
+  set({ ...db, followUps: upsert(db.followUps, f) })
+}
+
+export function logShare(leadId: string, propertyIds: string[]): string {
+  const log: CommunicationLog = { id: newId(), leadId, propertyIds, at: now(), outcome: 'opened' }
+  set({ ...db, logs: [log, ...db.logs] })
+  return log.id
+}
+
+export function confirmShare(logId: string, sent: boolean) {
+  const log = db.logs.find((l) => l.id === logId)
+  if (!log) return
+  set({
+    ...db,
+    logs: db.logs.map((l) => (l.id === logId ? { ...l, outcome: sent ? 'sent' : 'not_sent' } : l)),
+    leads: db.leads.map((l) => (sent && l.id === log.leadId ? { ...l, lastContactAt: now() } : l)),
+  })
+}
+
+export const saveSettings = (settings: Settings) => set({ ...db, settings })
+export const resetDemo = () => set({ ...fresh(), settings: db.settings })
+export const startEmpty = () => set({ ...db, leads: [], properties: [], followUps: [], logs: [] })
+export const replaceData = (next: Db) => set(complete(next))
