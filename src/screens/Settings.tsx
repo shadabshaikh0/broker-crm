@@ -1,9 +1,11 @@
 import { Download, Upload } from 'lucide-react'
 import { useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react'
 import { Chips, Field, Page, Row } from '@/components/common'
+import { SyncPanel } from '@/components/SyncPanel'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { exportLeads, exportProperties, readBackup, saveBackup } from '@/data/backup'
+import { useSync } from '@/data/google/sync'
 import { clearPhotos } from '@/data/photos'
 import { replaceData, resetDemo, saveSettings, startEmpty, useDb } from '@/data/store'
 import { signature } from '@/domain/whatsapp'
@@ -27,6 +29,8 @@ export function Settings() {
   const [areaNote, setAreaNote] = useState('')
   const [dataNote, setDataNote] = useState('')
   const sign = signature(settings)
+  const { email, enabled } = useSync()
+  const linked = !!email
 
   function addArea(e: FormEvent) {
     e.preventDefault()
@@ -62,6 +66,12 @@ export function Settings() {
   return (
     <Page title="Settings">
       <div className="stagger-grid grid items-start gap-3 lg:grid-cols-2">
+        {enabled && (
+          <Section title="Google Sheet" hint="Keep your leads and flats in your own Google Drive. Photos stay on this device.">
+            <SyncPanel />
+          </Section>
+        )}
+
         <Section title="Your details" hint="Added to the end of your WhatsApp messages.">
           <Field label="Your name">
             <Input value={settings.brokerName} onChange={(e) => saveSettings({ ...settings, brokerName: e.target.value })} />
@@ -99,7 +109,7 @@ export function Settings() {
             onChange={([n]) => saveSettings({ ...settings, toleranceEnabled: n > 0, tolerancePercent: n || settings.tolerancePercent })} />
         </Section>
 
-        <Section title="Your data" hint="Everything is stored only on this device. Save a backup often.">
+        <Section title="Your data" hint={linked ? 'A copy is kept on this device. Photos are only here, so save a backup often.' : 'Everything is stored only on this device. Save a backup often.'}>
           <div className="grid grid-cols-2 gap-2 *:h-11 *:font-bold">
             <Button variant="outline" onClick={() => exportLeads(db)}><Download aria-hidden /> Leads list</Button>
             <Button variant="outline" onClick={() => exportProperties(db)}><Download aria-hidden /> Flats list</Button>
@@ -116,12 +126,12 @@ export function Settings() {
           {dataNote && <p role="status" className="text-sm font-semibold">{dataNote}</p>}
           <div className="grid grid-cols-2 gap-2 border-t pt-3 *:h-11">
             <Button variant="destructive" onClick={() => {
-              if (!confirm('Delete all leads, flats, follow-ups and photos on this device? This cannot be undone.')) return
+              if (!confirm(`Delete all leads, flats, follow-ups and photos on this device${linked ? ' and in your Google Sheet' : ''}? This cannot be undone.`)) return
               startEmpty()
               void clearPhotos().catch(() => {})
               setDataNote('All cleared. Add your first lead or flat.')
             }}>Delete all</Button>
-            <Button variant="ghost" onClick={() => {
+            <Button variant="ghost" disabled={linked} onClick={() => {
               if (!confirm('Replace everything with the sample data?')) return
               resetDemo()
               void clearPhotos().catch(() => {})

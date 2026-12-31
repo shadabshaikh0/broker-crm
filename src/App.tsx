@@ -1,6 +1,7 @@
 import { Building2, CalendarCheck, ListTodo, Plus, Settings as SettingsIcon, Users } from 'lucide-react'
 import { useEffect } from 'react'
 import { BrowserRouter, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+import { SyncBanner } from '@/components/SyncPanel'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { FollowUps } from '@/screens/FollowUps'
@@ -43,6 +44,7 @@ function Shell() {
         ))}
       </nav>
       <main className="mx-auto max-w-5xl p-4 pb-36 md:p-6">
+        {pathname !== '/settings' && <SyncBanner />}
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/leads" element={<Leads />} />

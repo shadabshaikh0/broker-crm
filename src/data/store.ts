@@ -52,6 +52,9 @@ function set(next: Db) {
   listeners.forEach((l) => l())
 }
 
+export const getDb = () => db
+export const subscribe = (l: () => void) => (listeners.add(l), () => listeners.delete(l))
+
 export const useDb = () =>
   useSyncExternalStore(
     (l) => (listeners.add(l), () => listeners.delete(l)),

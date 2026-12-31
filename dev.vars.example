@@ -1,0 +1,4 @@
+# Copy to .dev.vars (never committed) and fill in.
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+COOKIE_KEY=
