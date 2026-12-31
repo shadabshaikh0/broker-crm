@@ -18,7 +18,13 @@ function run<T>(mode: IDBTransactionMode, work: (s: IDBObjectStore) => IDBReques
   })
 }
 
-export const putPhoto = (id: string, blob: Blob) => run('readwrite', (s) => s.put(blob, id))
+/** Screens waiting for a photo that has not arrived yet. */
+const arrivals = new Set<(id: string) => void>()
+
+export const putPhoto = async (id: string, blob: Blob) => {
+  await run('readwrite', (s) => s.put(blob, id))
+  arrivals.forEach((tell) => tell(id))
+}
 export const deletePhoto = (id: string) => run('readwrite', (s) => s.delete(id))
 export const clearPhotos = () => run('readwrite', (s) => s.clear())
 
@@ -44,13 +50,17 @@ export function usePhoto(id: string | undefined) {
     let made: string | undefined
     let gone = false
     setUrl(undefined)
-    if (id)
-      run<Blob | undefined>('readonly', (s) => s.get(id))
+    const load = () =>
+      id && getPhoto(id)
         .then((blob) => {
-          if (blob && !gone) setUrl((made = URL.createObjectURL(blob)))
+          if (blob && !gone && !made) setUrl((made = URL.createObjectURL(blob)))
         })
         .catch(() => {})
+    const arrived = (put: string) => void (put === id && load())
+    arrivals.add(arrived)
+    void load()
     return () => {
+      arrivals.delete(arrived)
       gone = true
       if (made) URL.revokeObjectURL(made)
     }
