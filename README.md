@@ -1,22 +1,50 @@
-# Broker CRM prototype
+# Broker CRM
 
-Fictional data only. Everything is stored in the browser; Settings has "Reset demo".
+A free, mobile-first CRM for independent property brokers. It keeps leads and flats, matches one to the other, and prepares WhatsApp messages. It is an early test version.
 
-    npm install
-    npm run dev      # open the printed address
-    npm test
-    npm run build
+**Live:** https://broker-crm.sshadabshaikh7703.workers.dev · **Privacy:** [policy](https://broker-crm.sshadabshaikh7703.workers.dev/privacy)
 
-## Walkthrough to give a broker
-1. Add Rahul Sharma: buy, 2 BHK, NIBM/Kondhwa/Undri, ₹70–85 lakh, parking, ready to move.
-2. Share two suitable properties on WhatsApp. Use your own number so no stranger is messaged.
-3. Schedule a call.
-4. Add a new flat and see whether Rahul turns up.
+## What it does
+- **Today:** the calls, visits and owner checks that need doing.
+- **Leads and flats:** add them, or paste a WhatsApp listing to fill the form. Search and filter, with one clear status on each.
+- **Matching:** exact, near and "verify" matches, in both directions.
+- **Sharing:** a WhatsApp draft that never includes owner details or private notes. You send it yourself.
+- **Follow-ups and site visits.**
+- **Your own storage:** optional Google sign-in saves records to a Sheet and photos to a folder in your Drive.
 
-Rahul is deliberately not in the demo data.
+## How data is handled
+There is no database. Records live in the browser and, after sign-in, in the broker's own Google Drive. A small Cloudflare Worker handles sign-in and stores nothing. The app asks Google only for your email and for the files it creates (`drive.file`).
+
+## Run it
+Needs Node 22 or later.
+
+```bash
+npm install
+npm run dev     # http://localhost:5173
+npm test
+npm run build
+```
+
+Without Google settings the app works on the device only, with fictional sample data. To turn on sign-in, follow [SETUP-google.md](SETUP-google.md). Secrets go in `.dev.vars` (never committed) and in Cloudflare.
 
 ## Deploy
-Cloudflare Pages builds and publishes every push to `main`.
+Cloudflare Workers Builds deploys every push to `main`.
 
-- Build command: `npm test && npm run build` (a failing test stops the deploy)
-- Output directory: `dist`
+- Build command: `npm run build`
+- Deploy command: `npx wrangler deploy`
+
+Run `npm test` before merging; the build does not run tests.
+
+## Layout
+| Folder | Contents |
+|---|---|
+| `src/domain` | Matching, search, status, message and Sheet layout rules, with tests |
+| `src/data` | Device storage, backups and Google sync |
+| `src/screens`, `src/components` | The interface (React, Tailwind, shadcn/ui) |
+| `worker` | Sign-in routes on Cloudflare |
+
+## Known limits
+- One person per account: no teams or shared inventory.
+- Editing the Sheet by hand does not change the app; the next save overwrites it.
+- No reminders, offline install or Indian-language interface yet.
+- Not independently reviewed for security or legal compliance.
