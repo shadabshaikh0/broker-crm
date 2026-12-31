@@ -93,7 +93,7 @@ async function login(env: Env, url: URL) {
 
 async function callback(req: Request, env: Env, url: URL) {
   const done = cookie(url, FLOW, '', 0)
-  const failed = (why: string) => redirect(`/settings?auth=${why}`, done)
+  const failed = (why: string) => redirect(`/profile?auth=${why}`, done)
   const [state, verifier] = readCookie(req, FLOW)?.split('.') ?? []
   const code = url.searchParams.get('code')
   // The state ties this answer to the browser that started the sign-in.
@@ -111,7 +111,7 @@ async function callback(req: Request, env: Env, url: URL) {
   const who = JSON.parse(new TextDecoder().decode(unbase64url(tokens.id_token.split('.')[1]))) as { sub: string; email: string }
 
   const session = { refresh: tokens.refresh_token, sub: who.sub, email: who.email, until: Date.now() + SESSION_SECONDS * 1000 }
-  return redirect('/settings', done, cookie(url, SESSION, await seal(env, session), SESSION_SECONDS))
+  return redirect('/profile', done, cookie(url, SESSION, await seal(env, session), SESSION_SECONDS))
 }
 
 async function accessToken(req: Request, env: Env, url: URL) {

@@ -59,7 +59,7 @@ describe('sign-in server', () => {
     expect(res.headers.getSetCookie()[0]).toContain('Max-Age=2592000')
   })
   it('refuses a forged answer, another website, a tampered cookie and an old one', async () => {
-    expect((await request('/api/auth/callback?code=c&state=wrong', 'crm_flow=right.v')).headers.get('Location')).toBe('/settings?auth=failed')
+    expect((await request('/api/auth/callback?code=c&state=wrong', 'crm_flow=right.v')).headers.get('Location')).toBe('/profile?auth=failed')
     const session = sessionOf(await signIn())
     expect((await request('/api/auth/token', session, 'POST', 'https://evil.test')).status).toBe(403)
     expect((await request('/api/auth/token', `${session}x`, 'POST')).status).toBe(401)
@@ -73,7 +73,7 @@ describe('sign-in server', () => {
     expect(res.status).toBe(401)
     expect(res.headers.getSetCookie()[0]).toContain('Max-Age=0')
     granted = 'openid email'
-    expect((await signIn()).headers.get('Location')).toBe('/settings?auth=no_access')
+    expect((await signIn()).headers.get('Location')).toBe('/profile?auth=no_access')
   })
   it('cancels access at Google only when asked to disconnect', async () => {
     const session = sessionOf(await signIn())
