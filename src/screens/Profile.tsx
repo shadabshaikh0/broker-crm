@@ -1,0 +1,52 @@
+import { ChevronRight, Settings as SettingsIcon } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { Field, Page } from '@/components/common'
+import { Section } from '@/components/Section'
+import { DisconnectGoogle, SyncPanel } from '@/components/SyncPanel'
+import { Input } from '@/components/ui/input'
+import { useSync } from '@/data/google/sync'
+import { saveSettings, useDb } from '@/data/store'
+import { signature } from '@/domain/whatsapp'
+
+export function Profile() {
+  const { settings } = useDb()
+  const { enabled } = useSync()
+  const sign = signature(settings)
+
+  return (
+    <Page title="Profile">
+      <div className="stagger-grid grid items-start gap-3 lg:grid-cols-2">
+        {enabled && (
+          <Section title="Account" hint="Keep your leads, flats and photos in your own Google Drive.">
+            <SyncPanel />
+          </Section>
+        )}
+
+        <Section title="Your details" hint="Added to the end of your WhatsApp messages.">
+          <Field label="Your name">
+            <Input value={settings.brokerName} onChange={(e) => saveSettings({ ...settings, brokerName: e.target.value })} />
+          </Field>
+          <Field label="Business name">
+            <Input value={settings.businessName} onChange={(e) => saveSettings({ ...settings, businessName: e.target.value })} />
+          </Field>
+          <Field label="Your mobile">
+            <Input type="tel" value={settings.brokerPhone} onChange={(e) => saveSettings({ ...settings, brokerPhone: e.target.value })} />
+          </Field>
+          {sign && (
+            <p className="whitespace-pre-line rounded-2xl bg-secondary p-3 text-sm">{sign}</p>
+          )}
+        </Section>
+
+        <Link to="/settings" className="press flex min-h-16 items-center gap-3 rounded-2xl border bg-card p-4">
+          <SettingsIcon className="size-5 text-primary" aria-hidden />
+          <span className="flex-1">
+            <span className="block font-bold">Settings</span>
+            <span className="block text-[13px] text-muted-foreground">Areas, over-budget flats, backup and your data</span>
+          </span>
+          <ChevronRight className="size-5 text-muted-foreground" aria-hidden />
+        </Link>
+      </div>
+      <DisconnectGoogle />
+    </Page>
+  )
+}

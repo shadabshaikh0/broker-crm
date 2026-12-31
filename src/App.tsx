@@ -1,4 +1,4 @@
-import { Building2, CalendarCheck, ListTodo, Plus, Settings as SettingsIcon, Users } from 'lucide-react'
+import { Building2, CalendarCheck, ListTodo, Plus, UserRound, Users } from 'lucide-react'
 import { useEffect } from 'react'
 import { BrowserRouter, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { SyncBanner } from '@/components/SyncPanel'
@@ -8,6 +8,7 @@ import { FollowUps } from '@/screens/FollowUps'
 import { Home } from '@/screens/Home'
 import { LeadDetail } from '@/screens/LeadDetail'
 import { Leads } from '@/screens/Leads'
+import { Profile } from '@/screens/Profile'
 import { Properties } from '@/screens/Properties'
 import { PropertyDetail } from '@/screens/PropertyDetail'
 import { Settings } from '@/screens/Settings'
@@ -17,7 +18,7 @@ const nav = [
   ['/leads', 'Leads', Users],
   ['/properties', 'Properties', Building2],
   ['/follow-ups', 'Follow-ups', CalendarCheck],
-  ['/settings', 'Settings', SettingsIcon],
+  ['/profile', 'Profile', UserRound],
 ] as const
 
 function Shell() {
@@ -35,7 +36,7 @@ function Shell() {
           <NavLink key={to} to={to} end={to === '/'}
             className={({ isActive }) =>
               cn('press group flex min-h-16 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition-colors md:min-h-11 md:flex-none md:flex-row md:justify-start md:gap-3 md:rounded-2xl md:px-3 md:text-sm',
-                isActive ? 'active text-primary md:bg-secondary' : 'text-muted-foreground')}>
+                isActive || (to === '/profile' && pathname === '/settings') ? 'active text-primary md:bg-secondary' : 'text-muted-foreground')}>
             <span className="rounded-full px-4 py-1 transition-colors duration-300 group-[.active]:bg-secondary md:p-0">
               <Icon className="size-5" aria-hidden />
             </span>
@@ -44,7 +45,7 @@ function Shell() {
         ))}
       </nav>
       <main className="mx-auto max-w-5xl p-4 pb-36 md:p-6">
-        {pathname !== '/settings' && <SyncBanner />}
+        {pathname !== '/profile' && <SyncBanner />}
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/leads" element={<Leads />} />
@@ -52,6 +53,7 @@ function Shell() {
           <Route path="/properties" element={<Properties />} />
           <Route path="/properties/:id" element={<PropertyDetail key={pathname} />} />
           <Route path="/follow-ups" element={<FollowUps />} />
+          <Route path="/profile" element={<Profile />} />
           <Route path="/settings" element={<Settings />} />
           <Route path="*" element={<Home />} />
         </Routes>

@@ -1,26 +1,14 @@
-import { Download, Upload } from 'lucide-react'
-import { useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react'
-import { Chips, Field, Page, Row } from '@/components/common'
-import { SyncPanel } from '@/components/SyncPanel'
+import { ChevronLeft, Download, Upload } from 'lucide-react'
+import { useState, type ChangeEvent, type FormEvent } from 'react'
+import { Link } from 'react-router-dom'
+import { Chips, Page } from '@/components/common'
+import { Section } from '@/components/Section'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { exportLeads, exportProperties, readBackup, saveBackup } from '@/data/backup'
 import { useSync } from '@/data/google/sync'
 import { clearPhotos } from '@/data/photos'
 import { replaceData, resetDemo, saveSettings, startEmpty, useDb } from '@/data/store'
-import { signature } from '@/domain/whatsapp'
-
-function Section({ title, hint, children }: { title: string; hint: string; children: ReactNode }) {
-  return (
-    <Row className="gap-3">
-      <div>
-        <h2 className="text-lg font-bold">{title}</h2>
-        <p className="text-[13px] text-muted-foreground">{hint}</p>
-      </div>
-      {children}
-    </Row>
-  )
-}
 
 export function Settings() {
   const db = useDb()
@@ -28,9 +16,7 @@ export function Settings() {
   const [area, setArea] = useState('')
   const [areaNote, setAreaNote] = useState('')
   const [dataNote, setDataNote] = useState('')
-  const sign = signature(settings)
-  const { email, enabled } = useSync()
-  const linked = !!email
+  const linked = !!useSync().email
 
   function addArea(e: FormEvent) {
     e.preventDefault()
@@ -65,28 +51,10 @@ export function Settings() {
 
   return (
     <Page title="Settings">
+      <Link to="/profile" className="press mb-2 inline-flex min-h-11 items-center gap-1 text-sm font-bold text-primary">
+        <ChevronLeft className="size-4" aria-hidden /> Profile
+      </Link>
       <div className="stagger-grid grid items-start gap-3 lg:grid-cols-2">
-        {enabled && (
-          <Section title="Google Sheet" hint="Keep your leads, flats and photos in your own Google Drive.">
-            <SyncPanel />
-          </Section>
-        )}
-
-        <Section title="Your details" hint="Added to the end of your WhatsApp messages.">
-          <Field label="Your name">
-            <Input value={settings.brokerName} onChange={(e) => saveSettings({ ...settings, brokerName: e.target.value })} />
-          </Field>
-          <Field label="Business name">
-            <Input value={settings.businessName} onChange={(e) => saveSettings({ ...settings, businessName: e.target.value })} />
-          </Field>
-          <Field label="Your mobile">
-            <Input type="tel" value={settings.brokerPhone} onChange={(e) => saveSettings({ ...settings, brokerPhone: e.target.value })} />
-          </Field>
-          {sign && (
-            <p className="whitespace-pre-line rounded-2xl bg-secondary p-3 text-sm">{sign}</p>
-          )}
-        </Section>
-
         <Section title="Your areas" hint="The places you deal in. Tap one to remove it.">
           <div className="flex flex-wrap gap-2">
             {settings.localities.map((l) => (

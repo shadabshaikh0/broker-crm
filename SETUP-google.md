@@ -14,11 +14,11 @@ You do these once. Button names may differ slightly. Type secrets only into Clou
 ## 2. This computer
 1. Copy `dev.vars.example` to `.dev.vars` and fill in the client ID and secret.
 2. For `COOKIE_KEY`, use the output of `openssl rand -base64 32`.
-3. Run `npm run dev`, open http://localhost:5173/settings.
+3. Run `npm run dev`, open http://localhost:5173/profile.
 
 ## 3. Check
 - [ ] Sign in, and allow file access when Google asks.
-- [ ] Choose "Start with an empty Sheet", then open the Sheet from Settings.
+- [ ] Choose "Start with an empty Sheet", then open the Sheet from Profile.
 - [ ] Add a lead. It appears in the Leads tab within a few seconds.
 - [ ] Come back after more than an hour: changes still save without signing in again.
 - [ ] "Disconnect Google" removes the app from https://myaccount.google.com/connections.

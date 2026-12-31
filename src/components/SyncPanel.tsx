@@ -18,7 +18,14 @@ export function SyncPanel() {
   const { status, email, sheetId, message } = useSync()
   return (
     <div className="space-y-2 *:data-[slot=button]:h-11 *:data-[slot=button]:w-full *:data-[slot=button]:font-bold">
-      {email && <p className="text-sm">Signed in as {email}</p>}
+      {email && (
+        <div className="flex items-center gap-3">
+          <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-full bg-primary text-lg font-bold text-primary-foreground">
+            {email[0].toUpperCase()}
+          </span>
+          <p className="min-w-0 text-sm">Signed in as <span className="block truncate font-bold">{email}</span></p>
+        </div>
+      )}
       <p role="status" className="text-sm font-semibold">{label[status]}</p>
       {message && <p className="text-sm text-destructive">{message}</p>}
       {status === 'signed_out' && <Button onClick={signIn}>Sign in with Google</Button>}
@@ -43,11 +50,20 @@ export function SyncPanel() {
         </Button>
       )}
       {email && <Button variant="ghost" onClick={() => signOut()}>Sign out</Button>}
-      {email && (
-        <Button variant="destructive" onClick={() => confirm('Remove this app’s access to your Google account on all your devices?') && signOut(true)}>
-          Disconnect Google
-        </Button>
-      )}
+    </div>
+  )
+}
+
+/** Kept apart from Sign out, so it is not tapped by mistake. */
+export function DisconnectGoogle() {
+  const { email } = useSync()
+  if (!email) return null
+  return (
+    <div className="mt-8 text-center">
+      <Button variant="link" className="h-11 text-destructive"
+        onClick={() => confirm('Remove this app’s access to your Google account on all your devices?') && signOut(true)}>
+        Disconnect Google
+      </Button>
     </div>
   )
 }
@@ -57,8 +73,8 @@ export function SyncBanner() {
   const { status, enabled } = useSync()
   if (!enabled || !['reconnect', 'choose', 'first_time', 'error', 'offline'].includes(status)) return null
   return (
-    <Link to="/settings" className="press mb-3 block rounded-2xl bg-[#fdefcf] p-3 text-sm font-bold text-[#7a4f00]">
-      {status === 'offline' ? label.offline : `${label[status]} Open Settings`}
+    <Link to="/profile" className="press mb-3 block rounded-2xl bg-[#fdefcf] p-3 text-sm font-bold text-[#7a4f00]">
+      {status === 'offline' ? label.offline : `${label[status]} Open Profile`}
     </Link>
   )
 }
