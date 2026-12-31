@@ -5,10 +5,9 @@ import { Page, Row } from '@/components/common'
 import { Button } from '@/components/ui/button'
 import { saveFollowUp, touchProperty, useDb } from '@/data/store'
 import { newMatches } from '@/domain/matching'
+import { isUnchecked } from '@/domain/status'
 import { dayDiff, formatDue } from '@/lib/dates'
 import { cn } from '@/lib/utils'
-
-const STALE_DAYS = 14
 
 /** One thing to do: what, why, and the button that does it. */
 function Task(props: { icon: LucideIcon; to: string; title: string; detail: string; urgent?: boolean; children: ReactNode }) {
@@ -57,9 +56,7 @@ export function Home() {
   const toSend = leads
     .map((lead) => ({ lead, matches: newMatches(lead, properties, settings) }))
     .filter((x) => x.matches.length)
-  const toCheck = properties.filter(
-    (p) => p.status === 'available' && (!p.verifiedAt || -dayDiff(p.verifiedAt) > STALE_DAYS),
-  )
+  const toCheck = properties.filter(isUnchecked)
   const count = calls.length + toSend.length + toCheck.length
 
   return (

@@ -1,68 +1,79 @@
-import { useState } from 'react'
+import { Building2 } from 'lucide-react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { Empty, Page, Panel, Row } from '@/components/common'
+import { Chips, Empty, Page, Panel } from '@/components/common'
+import { BHK_OPTIONS, BudgetRange, chosen, rangeLabel, SearchBar, toggled, useRemembered, type Active, type Quick } from '@/components/Filters'
 import { Photo } from '@/components/Photo'
 import { PropertyForm, statusLabel } from '@/components/PropertyForm'
-import { Badge } from '@/components/ui/badge'
+import { Grouped, StatusCard } from '@/components/StatusCard'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { NativeSelect } from '@/components/ui/native-select'
 import { useDb } from '@/data/store'
 import { formatPrice } from '@/domain/format'
+import { findProperties, noPropertyFilter, type PropertyFilter } from '@/domain/search'
+import type { Furnishing, PropertyStatus } from '@/domain/types'
+import { isUnchecked, propertyGroups, propertyStatus } from '@/domain/status'
 
 export function Properties() {
   const { properties, settings } = useDb()
-  const areas = settings.localities
   const [params, setParams] = useSearchParams()
   const navigate = useNavigate()
-  const [query, setQuery] = useState('')
-  const [status, setStatus] = useState('')
-  const [transaction, setTransaction] = useState('')
-  const [locality, setLocality] = useState('')
+  const [f, set] = useRemembered<PropertyFilter>('properties', noPropertyFilter)
 
-  const q = query.trim().toLowerCase()
-  const shown = properties.filter(
-    (p) =>
-      (!q || p.name.toLowerCase().includes(q)) &&
-      (!status || p.status === status) &&
-      (!transaction || p.transaction === transaction) &&
-      (!locality || p.locality === locality),
-  )
+  const shown = findProperties(properties, f, isUnchecked)
+  const areas = [...new Set([...settings.localities, ...properties.map((p) => p.locality)])]
+  const clear = () => set({ ...noPropertyFilter, query: f.query, sort: f.sort })
+  const transactionLabel = { buy: 'Sale', rent: 'Rent' }
+  const furnishingLabel = { furnished: 'Furnished', semi: 'Semi-furnished', unfurnished: 'Unfurnished' }
+  const onlyLabel = { parking: 'Parking', ready: 'Ready to move', photos: 'Has photos', unchecked: 'Not checked in 2 weeks' }
+  const active: Active[] = [
+    ...(f.transaction ? [{ label: transactionLabel[f.transaction], remove: () => set({ transaction: '', min: '', max: '' }) }] : []),
+    ...(f.min || f.max ? [{ label: rangeLabel(f.transaction, f.min, f.max), remove: () => set({ min: '', max: '' }) }] : []),
+    ...chosen(f.bhks, (b) => `${b} BHK`, (bhks) => set({ bhks })),
+    ...chosen(f.areas, (a) => a, (areas) => set({ areas })),
+    ...chosen(f.statuses, (s) => statusLabel[s], (statuses) => set({ statuses })),
+    ...chosen(f.furnishing, (x) => furnishingLabel[x], (furnishing) => set({ furnishing })),
+    ...chosen(f.only, (o) => onlyLabel[o], (only) => set({ only })),
+  ]
+
+  const flip = (transaction: 'buy' | 'rent') =>
+    set({ transaction: f.transaction === transaction ? '' : transaction, min: '', max: '' })
+  const quick: Quick[] = [
+    ...(['buy', 'rent'] as const).map((t) => ({ label: transactionLabel[t], on: f.transaction === t, toggle: () => flip(t) })),
+    ...[1, 2, 3].map((b) => ({ label: `${b} BHK`, on: f.bhks.includes(b), toggle: () => set({ bhks: toggled(f.bhks, b) }) })),
+    ...areas.map((a) => ({ label: a, on: f.areas.includes(a), toggle: () => set({ areas: toggled(f.areas, a) }) })),
+  ]
 
   return (
     <Page title="Properties" subtitle={`${shown.length} shown`} action={<Button className="h-10 max-md:hidden" onClick={() => setParams({ add: '1' })}>Add property</Button>}>
-      <Input aria-label="Search properties" placeholder="Search society or label" value={query} onChange={(e) => setQuery(e.target.value)} />
-      <div className="flex flex-wrap gap-2">
-        <NativeSelect aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value)}>
-          <option value="">Any status</option>
-          {Object.entries(statusLabel).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-        </NativeSelect>
-        <NativeSelect aria-label="Sale or rent" value={transaction} onChange={(e) => setTransaction(e.target.value)}>
-          <option value="">Sale and rent</option>
-          <option value="buy">Sale</option>
-          <option value="rent">Rent</option>
-        </NativeSelect>
-        <NativeSelect aria-label="Locality" value={locality} onChange={(e) => setLocality(e.target.value)}>
-          <option value="">All localities</option>
-          {areas.map((l) => <option key={l}>{l}</option>)}
-        </NativeSelect>
-      </div>
-      {!shown.length && <Empty>No properties here.</Empty>}
-      <div className="stagger-grid grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        {shown.map((p) => (
-          <Link key={p.id} to={`/properties/${p.id}`}>
-            <Row>
-              {p.photoIds?.[0] && <Photo id={p.photoIds[0]} alt="" className="mb-2 h-36 w-full rounded-2xl" />}
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-base font-bold">{p.name}</span>
-                <Badge variant="outline">{statusLabel[p.status]}</Badge>
+      <SearchBar label="Search properties" placeholder="Society, area, owner or note" query={f.query} onQuery={(query) => set({ query })}
+        sort={f.sort} onSort={(sort) => set({ sort })} priceLabel="Price" quick={quick} active={active} onClear={clear} found={shown.length}>
+        <Chips single label="For" value={[f.transaction]} options={[['', 'Any'], ['buy', 'Sale'], ['rent', 'Rent']]}
+          onChange={([transaction]) => set({ transaction, min: '', max: '' })} />
+        <BudgetRange transaction={f.transaction} min={f.min} max={f.max} onChange={set} />
+        <Chips label="BHK" value={f.bhks} options={BHK_OPTIONS} onChange={(bhks) => set({ bhks })} />
+        <Chips label="Area" value={f.areas} options={areas.map((a) => [a, a] as const)} onChange={(areas) => set({ areas })} />
+        <Chips label="Status" value={f.statuses} options={Object.entries(statusLabel) as [PropertyStatus, string][]} onChange={(statuses) => set({ statuses })} />
+        <Chips label="Furnishing" value={f.furnishing} options={Object.entries(furnishingLabel) as [Furnishing, string][]} onChange={(furnishing) => set({ furnishing })} />
+        <Chips label="Show only" value={f.only} options={Object.entries(onlyLabel) as [PropertyFilter['only'][number], string][]}
+          onChange={(only) => set({ only })} />
+      </SearchBar>
+      {!shown.length && <Empty>{active.length || f.query ? 'No properties match. Try removing a filter.' : 'No properties here.'}</Empty>}
+      <Grouped groups={propertyGroups} items={shown} groupOf={(p) => propertyStatus(p).group} className="sm:grid-cols-2 xl:grid-cols-3">
+        {(p) => (
+          <Link key={p.id} to={`/properties/${p.id}`} className="press block">
+            <StatusCard status={propertyStatus(p)}>
+              {p.photoIds?.[0]
+                ? <Photo id={p.photoIds[0]} alt="" className="size-20 shrink-0 rounded-2xl" />
+                : <span className="grid size-20 shrink-0 place-items-center rounded-2xl bg-muted text-muted-foreground"><Building2 className="size-6" aria-hidden /></span>}
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-base font-bold">{p.name}</p>
+                <p className="truncate text-sm text-muted-foreground">{p.bhk} BHK · {p.locality}</p>
+                <p className="mt-1 text-lg font-bold">{formatPrice(p)}</p>
+                <p className="text-[13px] text-muted-foreground">For {p.transaction === 'buy' ? 'sale' : 'rent'}</p>
               </div>
-              <span className="text-sm text-muted-foreground">{p.locality} · {p.bhk} BHK · {p.transaction === 'buy' ? 'Sale' : 'Rent'}</span>
-              <span className="text-lg font-bold">{formatPrice(p)}</span>
-            </Row>
+            </StatusCard>
           </Link>
-        ))}
-      </div>
+        )}
+      </Grouped>
       <Panel open={params.has('add')} onClose={() => setParams({})} title="Add property">
         <PropertyForm onSaved={(id) => navigate(`/properties/${id}`, { replace: true })} />
       </Panel>
