@@ -1,6 +1,16 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 
 // A stand-in for our server and for the few Google calls the app makes.
+// Photos on "this phone", in place of IndexedDB.
+const phone = new Map<string, Blob>()
+vi.mock('../photos', () => ({
+  getPhoto: async (id: string) => phone.get(id),
+  putPhoto: async (id: string, blob: Blob) => void phone.set(id, blob),
+  clearPhotos: async () => phone.clear(),
+}))
+const drive = new Map<string, { name: string; data: string; binned?: boolean }>()
+let uploadsFail = false
+
 let file: string | undefined
 let tabs: Record<string, unknown[][]> = {}
 let writes = 0
@@ -21,6 +31,19 @@ async function google(input: string, init?: RequestInit) {
     return json({ token: `token-${user}`, expiresIn: 3600, sub: user, email: `${user}@example.test` })
   }
   if (expired) return reply({ error: { message: 'expired' } }, 401)
+  if (url.includes('/upload/drive/v3/files')) {
+    if (uploadsFail) return reply({ error: { message: 'Drive is full' } }, 400)
+    const text = await (init!.body as Blob).text()
+    const name = /"name":"([^"]+)"/.exec(text)![1]
+    drive.set(`f-${name}`, { name, data: text.split('image/jpeg\r\n\r\n')[1].split('\r\n--')[0] })
+    return reply({ id: `f-${name}` })
+  }
+  if (url.includes('alt=media')) return new Response(drive.get(url.split('/files/')[1].split('?')[0])!.data)
+  if (init?.method === 'PATCH') return (drive.get(url.split('/files/')[1])!.binned = true, reply({}))
+  if (url.includes('brokerCrm'))
+    return reply({ files: [...drive].filter(([, f]) => !f.binned).map(([id, f]) => ({ id, name: f.name })) })
+  if (url.includes("name='Broker CRM photos'")) return reply({ files: [] })
+  if (url.endsWith('/drive/v3/files')) return reply({ id: 'folder' })
   if (url.includes('/drive/v3/files')) return reply({ files: file ? [{ id: file }] : [] })
   if (url.endsWith('/v4/spreadsheets')) return reply({ spreadsheetId: (file = 'sheet1') })
   if (url.includes('/values/Sync!A1')) return reply({ values: tabs.Sync })
@@ -116,12 +139,39 @@ describe('sheet sync', () => {
     expect(renewals).toBe(before + 1)
     expect(sheetText()).toContain('Fourth Flat')
   })
+  const flatNamed = (name: string) => store.getDb().properties.find((p) => p.name === name)!
+  const photo = (text: string) => new Blob([text], { type: 'image/jpeg' })
+
+  it('uploads a new photo and reports a failure without losing it', async () => {
+    phone.set('p1', photo('kitchen'))
+    uploadsFail = true
+    store.saveProperty({ ...flatNamed('Maple Nest'), photoIds: ['p1'] })
+    await settle()
+    expect(drive.size).toBe(0)
+    uploadsFail = false
+    await sync.retry()
+    expect(drive.get('f-p1')!.data).toBe('kitchen')
+  })
+  it('brings photos back on a phone that lost them, without removing any', async () => {
+    phone.clear()
+    await sync.loadFromSheet()
+    expect(await phone.get('p1')!.text()).toBe('kitchen')
+    expect(drive.get('f-p1')!.binned).toBeUndefined()
+  })
+  it('bins a photo only once the broker removes it', async () => {
+    store.saveProperty({ ...flatNamed('Maple Nest'), photoIds: [] })
+    phone.delete('p1')
+    await settle()
+    expect(drive.get('f-p1')!.binned).toBe(true)
+  })
   it('never gives one broker the other broker’s records', async () => {
     await sync.signOut()
     user = undefined
     file = undefined
     tabs = {}
+    phone.set('asha-only', photo('private'))
     await open('bala')
+    expect(phone.size).toBe(0)
     expect(store.getDb().properties).toEqual([])
     await sync.createMySheet(true)
     expect(sheetText()).not.toContain('Maple Nest')

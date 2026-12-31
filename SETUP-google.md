@@ -32,5 +32,5 @@ You do these once. Button names may differ slightly. Type secrets only into Clou
 - Sign-in lasts 30 days from the last use. **While the Google app is in Testing, it ends after 7 days.** Publishing it may need your own domain and a privacy policy.
 - Changing `COOKIE_KEY` signs everyone out.
 - "Sign out" leaves the records on the phone. Brokers need a screen lock.
-- Photos stay on the phone.
+- Photos are saved to a "Broker CRM photos" folder in the broker's Drive. A removed photo goes to the Drive bin.
 - The app overwrites the Sheet. Typing in the Sheet does not change the app.

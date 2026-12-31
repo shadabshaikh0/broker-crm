@@ -9,14 +9,17 @@ export class GoogleError extends Error {
   }
 }
 
-async function call<T>(token: string, url: string, body?: unknown): Promise<T> {
-  const res = await fetch(url, {
-    method: body ? 'POST' : 'GET',
-    headers: { Authorization: `Bearer ${token}`, ...(body ? { 'Content-Type': 'application/json' } : {}) },
-    body: body ? JSON.stringify(body) : undefined,
-  })
+async function send(token: string, url: string, init: RequestInit = {}): Promise<Response> {
+  const res = await fetch(url, { ...init, headers: { ...init.headers, Authorization: `Bearer ${token}` } })
   if (!res.ok) throw new GoogleError(res.status, (await res.json().catch(() => null))?.error?.message ?? res.statusText)
-  return res.json() as Promise<T>
+  return res
+}
+
+async function call<T>(token: string, url: string, body?: unknown, method = body ? 'POST' : 'GET'): Promise<T> {
+  const init: RequestInit = body
+    ? { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
+    : { method }
+  return (await send(token, url, init)).json() as Promise<T>
 }
 
 /** With the drive.file permission, only files this app created are visible. */
@@ -78,3 +81,50 @@ export async function writeTabs(token: string, id: string, tabs: Tabs, stamp: st
   })
   await call(token, `${SHEETS}/${id}:batchUpdate`, { requests })
 }
+
+const DRIVE = 'https://www.googleapis.com/drive/v3/files'
+const FOLDER_NAME = 'Broker CRM photos'
+const FOLDER = 'application/vnd.google-apps.folder'
+/** Marks the files this app uploaded as photos. */
+const MARK = { brokerCrm: 'photo' }
+
+const search = (q: string) => `${DRIVE}?pageSize=1000&fields=nextPageToken,files(id,name)&q=${encodeURIComponent(q)}`
+
+/** Photo id to Drive file id. */
+export async function listPhotos(token: string): Promise<Map<string, string>> {
+  const found = new Map<string, string>()
+  let page = ''
+  do {
+    const res = await call<{ files: { id: string; name: string }[]; nextPageToken?: string }>(
+      token, `${search("appProperties has { key='brokerCrm' and value='photo' } and trashed=false")}${page}`,
+    )
+    res.files.forEach((f) => found.set(f.name, f.id))
+    page = res.nextPageToken ? `&pageToken=${encodeURIComponent(res.nextPageToken)}` : ''
+  } while (page)
+  return found
+}
+
+export async function photoFolder(token: string): Promise<string> {
+  const q = `name='${FOLDER_NAME}' and mimeType='${FOLDER}' and trashed=false`
+  const found = (await call<{ files: { id: string }[] }>(token, search(q))).files[0]
+  return found?.id ?? (await call<{ id: string }>(token, DRIVE, { name: FOLDER_NAME, mimeType: FOLDER })).id
+}
+
+export async function uploadPhoto(token: string, folder: string, name: string, photo: Blob) {
+  const edge = `crm-${crypto.randomUUID()}`
+  const type = photo.type || 'image/jpeg'
+  const details = JSON.stringify({ name, parents: [folder], appProperties: MARK })
+  const body = new Blob([
+    `--${edge}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${details}\r\n`,
+    `--${edge}\r\nContent-Type: ${type}\r\n\r\n`, photo, `\r\n--${edge}--`,
+  ])
+  await send(token, 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart', {
+    method: 'POST', headers: { 'Content-Type': `multipart/related; boundary=${edge}` }, body,
+  })
+}
+
+export const downloadPhoto = async (token: string, fileId: string) =>
+  (await send(token, `${DRIVE}/${fileId}?alt=media`)).blob()
+
+/** To the Drive bin, where the broker can get it back for 30 days. */
+export const binPhoto = (token: string, fileId: string) => call(token, `${DRIVE}/${fileId}`, { trashed: true }, 'PATCH')

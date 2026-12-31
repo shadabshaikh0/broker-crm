@@ -1,7 +1,11 @@
 import { useSyncExternalStore } from 'react'
 import { fromTabs, toTabs } from '@/domain/sheet'
+import { clearPhotos, getPhoto, putPhoto } from '../photos'
 import { getDb, replaceData, startEmpty, subscribe } from '../store'
-import { createSheet, findSheet, GoogleError, readStamp, readTabs, writeTabs } from './api'
+import {
+  binPhoto, createSheet, downloadPhoto, findSheet, GoogleError, listPhotos, photoFolder, readStamp, readTabs,
+  uploadPhoto, writeTabs,
+} from './api'
 
 export type Status =
   | 'signed_out' | 'working' | 'saved' | 'waiting' | 'offline'
@@ -26,7 +30,9 @@ export const useSync = () =>
   useSyncExternalStore((l) => (listeners.add(l), () => listeners.delete(l)), () => state)
 
 // Remembered on this device
-interface Link { owner: string; sheetId?: string; stamp: string; dirty: boolean; signedOut?: boolean }
+interface Link { owner: string; sheetId?: string; stamp: string; dirty: boolean; signedOut?: boolean
+  /** Photo ids known to be in Drive. */
+  photos?: string[] }
 const read = <T>(k: string): T | undefined => {
   try {
     return JSON.parse(localStorage.getItem(k) ?? 'null') ?? undefined
@@ -86,6 +92,48 @@ function fail(error: unknown) {
 let queue: Promise<void> = Promise.resolve()
 const run = (task: () => Promise<void>) => (queue = queue.then(task).catch(fail))
 
+/** Makes Drive and this device hold the photos the flats refer to. */
+async function syncPhotos(access: string) {
+  const wanted = [...new Set(getDb().properties.flatMap((p) => p.photoIds ?? []))]
+  const synced = link()?.photos ?? []
+  // Only what this device has removed since it last synced. Never simply "not on this device".
+  const removed = synced.filter((id) => !wanted.includes(id))
+  const local = new Map<string, Blob | undefined>()
+  for (const id of wanted) local.set(id, await getPhoto(id))
+  if (!removed.length && wanted.every((id) => synced.includes(id) && local.get(id))) return
+
+  show({ status: 'working' })
+  const remote = await listPhotos(access)
+  const inDrive: string[] = []
+  let folder: string | undefined
+  for (const id of wanted) {
+    const photo = local.get(id)
+    const file = remote.get(id)
+    if (file) {
+      if (!photo) await putPhoto(id, await downloadPhoto(access, file))
+    } else if (photo) {
+      folder ??= await photoFolder(access)
+      await uploadPhoto(access, folder, id, photo)
+    } else continue // Still waiting on the phone that took it.
+    inDrive.push(id)
+  }
+  for (const id of removed) {
+    const file = remote.get(id)
+    if (file) await binPhoto(access, file)
+  }
+  setLink({ photos: inDrive })
+}
+
+/** Records are already safe when this runs, so say that photos are what failed. */
+async function photos(access: string) {
+  try {
+    await syncPhotos(access)
+  } catch (error) {
+    const why = `Your records are saved, but some photos are not yet. ${error instanceof Error ? error.message : ''}`
+    throw error instanceof GoogleError ? new GoogleError(error.status, why) : new Error(why)
+  }
+}
+
 async function push(overwrite = false) {
   if (!current) return
   const { owner, sheetId, stamp } = link()!
@@ -98,8 +146,9 @@ async function push(overwrite = false) {
   const sending = changes
   const next = crypto.randomUUID()
   await writeTabs(access, sheetId!, toTabs(getDb()), next)
+  setLink({ stamp: next, dirty: sending !== changes })
+  await photos(access)
   const clean = sending === changes
-  setLink({ stamp: next, dirty: !clean })
   show({ status: clean ? 'saved' : 'waiting', sheetId })
   if (!clean) schedule()
 }
@@ -113,7 +162,9 @@ async function pull() {
   applying = true
   replaceData(data)
   applying = false
-  setLink({ stamp, dirty: false })
+  // Loading never removes anything from Drive.
+  setLink({ stamp, dirty: false, photos: [] })
+  await photos(access)
   show({ status: 'saved', sheetId })
 }
 
@@ -131,13 +182,17 @@ async function connect(user: User) {
     const stamp = await readStamp(await token(), known.sheetId)
     // An empty stamp means this device has never been in step with the Sheet, so never load over it unasked.
     if (stamp !== known.stamp) return known.dirty || !known.stamp ? show({ status: 'choose' }) : pull()
-    return known.dirty || !known.stamp ? push() : show({ status: 'saved' })
+    if (known.dirty || !known.stamp) return push()
+    // Nothing to write, but photos may still be waiting.
+    await photos(await token())
+    return show({ status: 'saved' })
   }
   // A different person on this device must never receive the previous broker's records.
   if (known && known.owner !== user.sub) {
     applying = true
     startEmpty()
     applying = false
+    await clearPhotos().catch(() => {})
   }
   write(LINK, { owner: user.sub, stamp: '', dirty: false } satisfies Link)
   const existing = await findSheet(await token())

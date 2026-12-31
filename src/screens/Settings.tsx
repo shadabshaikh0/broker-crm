@@ -67,7 +67,7 @@ export function Settings() {
     <Page title="Settings">
       <div className="stagger-grid grid items-start gap-3 lg:grid-cols-2">
         {enabled && (
-          <Section title="Google Sheet" hint="Keep your leads and flats in your own Google Drive. Photos stay on this device.">
+          <Section title="Google Sheet" hint="Keep your leads, flats and photos in your own Google Drive.">
             <SyncPanel />
           </Section>
         )}
@@ -109,7 +109,7 @@ export function Settings() {
             onChange={([n]) => saveSettings({ ...settings, toleranceEnabled: n > 0, tolerancePercent: n || settings.tolerancePercent })} />
         </Section>
 
-        <Section title="Your data" hint={linked ? 'A copy is kept on this device. Photos are only here, so save a backup often.' : 'Everything is stored only on this device. Save a backup often.'}>
+        <Section title="Your data" hint={linked ? 'A copy is kept on this device.' : 'Everything is stored only on this device. Save a backup often.'}>
           <div className="grid grid-cols-2 gap-2 *:h-11 *:font-bold">
             <Button variant="outline" onClick={() => exportLeads(db)}><Download aria-hidden /> Leads list</Button>
             <Button variant="outline" onClick={() => exportProperties(db)}><Download aria-hidden /> Flats list</Button>
