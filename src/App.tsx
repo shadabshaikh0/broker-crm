@@ -1,4 +1,4 @@
-import { Building2, CalendarCheck, ListTodo, Plus, UserRound, Users } from 'lucide-react'
+import { Building2, CalendarCheck, ListTodo, Plus, Settings as SettingsIcon, UserRound, Users } from 'lucide-react'
 import { useEffect } from 'react'
 import { BrowserRouter, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { SyncBanner } from '@/components/SyncPanel'
@@ -19,6 +19,7 @@ const nav = [
   ['/properties', 'Properties', Building2],
   ['/follow-ups', 'Follow-ups', CalendarCheck],
   ['/profile', 'Profile', UserRound],
+  ['/settings', 'Settings', SettingsIcon],
 ] as const
 
 function Shell() {
@@ -35,9 +36,9 @@ function Shell() {
         {nav.map(([to, label, Icon]) => (
           <NavLink key={to} to={to} end={to === '/'}
             className={({ isActive }) =>
-              cn('press group flex min-h-16 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition-colors md:min-h-11 md:flex-none md:flex-row md:justify-start md:gap-3 md:rounded-2xl md:px-3 md:text-sm',
-                isActive || (to === '/profile' && pathname === '/settings') ? 'active text-primary md:bg-secondary' : 'text-muted-foreground')}>
-            <span className="rounded-full px-4 py-1 transition-colors duration-300 group-[.active]:bg-secondary md:p-0">
+              cn('press group flex min-h-16 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 whitespace-nowrap text-[10px] font-semibold transition-colors md:min-h-11 md:flex-none md:flex-row md:justify-start md:gap-3 md:rounded-2xl md:px-3 md:text-sm',
+                isActive ? 'active text-primary md:bg-secondary' : 'text-muted-foreground')}>
+            <span className="rounded-full px-3 py-1 transition-colors duration-300 group-[.active]:bg-secondary md:p-0">
               <Icon className="size-5" aria-hidden />
             </span>
             {label}

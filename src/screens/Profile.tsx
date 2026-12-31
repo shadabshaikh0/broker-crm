@@ -1,5 +1,3 @@
-import { ChevronRight, Settings as SettingsIcon } from 'lucide-react'
-import { Link } from 'react-router-dom'
 import { Field, Page } from '@/components/common'
 import { Section } from '@/components/Section'
 import { DisconnectGoogle, SyncPanel } from '@/components/SyncPanel'
@@ -37,14 +35,6 @@ export function Profile() {
           )}
         </Section>
 
-        <Link to="/settings" className="press flex min-h-16 items-center gap-3 rounded-2xl border bg-card p-4">
-          <SettingsIcon className="size-5 text-primary" aria-hidden />
-          <span className="flex-1">
-            <span className="block font-bold">Settings</span>
-            <span className="block text-[13px] text-muted-foreground">Areas, over-budget flats, backup and your data</span>
-          </span>
-          <ChevronRight className="size-5 text-muted-foreground" aria-hidden />
-        </Link>
       </div>
       <DisconnectGoogle />
     </Page>
