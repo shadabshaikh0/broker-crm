@@ -23,6 +23,18 @@ function publicFields(p: Property) {
   return { name, locality, bhk, carpet, price, transaction, parking, readyToMove }
 }
 
+/** What is drawn on a flat's picture. Built from the same allow-list as the message. */
+export function cardFacts(property: Property) {
+  const p = publicFields(property)
+  return {
+    name: p.name,
+    locality: p.locality,
+    price: formatPrice(p),
+    forWhat: p.transaction === 'buy' ? 'For sale' : 'For rent',
+    chips: [`${p.bhk} BHK`, p.carpet ? `${p.carpet} sq. ft.` : '', p.parking ? 'Parking' : '', p.readyToMove ? 'Ready to move' : ''].filter(Boolean),
+  }
+}
+
 /** The broker's sign-off, or '' until they have entered their details. */
 export function signature(s: Pick<Settings, 'brokerName' | 'businessName' | 'brokerPhone'>): string {
   return [[s.brokerName, s.businessName].map((x) => x.trim()).filter(Boolean).join(', '), s.brokerPhone.trim()]
@@ -37,9 +49,10 @@ export function draftMessage(leadName: string, properties: Property[], sign = ''
   const count = list.length
   const ready = list.every((p) => p.readyToMove) ? 'ready-to-move ' : ''
   const parking = list.every((p) => p.parking) ? ' with parking' : ''
-  const blocks = list.map((p) =>
+  // Several flats are numbered to match their pictures.
+  const blocks = list.map((p, i) =>
     [
-      `*${p.name}, ${p.locality}*`,
+      `*${count > 1 ? `${i + 1}. ` : ''}${p.name}, ${p.locality}*`,
       [`${p.bhk} BHK`, p.carpet ? `${p.carpet} sq. ft. carpet` : null, formatPrice(p)]
         .filter(Boolean)
         .join(' · '),
