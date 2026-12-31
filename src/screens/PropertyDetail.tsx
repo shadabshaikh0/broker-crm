@@ -1,5 +1,7 @@
+import { Check } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { ActionRow, ContactButtons } from '@/components/Actions'
 import { Empty, KindBadge, Page, Panel, Row } from '@/components/common'
 import { Photo } from '@/components/Photo'
 import { VisitPanel } from '@/components/VisitPanel'
@@ -10,7 +12,7 @@ import { Button } from '@/components/ui/button'
 import { touchProperty, useDb } from '@/data/store'
 import { formatPrice } from '@/domain/format'
 import { matchesForProperty, type MatchKind } from '@/domain/matching'
-import { propertyStatus } from '@/domain/status'
+import { isUnchecked, propertyStatus } from '@/domain/status'
 import { formatDue } from '@/lib/dates'
 
 const groups: [MatchKind, string][] = [['exact', 'Exact matches'], ['near', 'Near matches'], ['verify', 'Needs verification']]
@@ -41,12 +43,18 @@ export function PropertyDetail() {
           ))}
         </div>
       )}
-      <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-        Availability checked: {property.verifiedAt ? formatDue(property.verifiedAt) : 'never'}
-        <Button variant="outline" size="sm" onClick={() => touchProperty(property.id, { verifiedAt: new Date().toISOString() })}>
-          Mark checked today
-        </Button>
-      </div>
+      <ActionRow>
+        <ContactButtons phone={property.ownerPhone} who="owner" />
+        {property.status === 'available' && (
+          <Button variant={isUnchecked(property) ? 'default' : 'outline'}
+            onClick={() => touchProperty(property.id, { verifiedAt: new Date().toISOString() })}>
+            <Check aria-hidden /> Still available
+          </Button>
+        )}
+      </ActionRow>
+      <p className="text-center text-[13px] text-muted-foreground">
+        Availability last checked: {property.verifiedAt ? formatDue(property.verifiedAt) : 'never'}
+      </p>
       {!matches.length && (
         <Empty>{property.status === 'available' ? 'No interested customers yet.' : 'Only available properties are matched.'}</Empty>
       )}

@@ -23,6 +23,8 @@ function complete(saved: Db): Db {
   return { ...saved, settings }
 }
 
+const empty = (): Db => ({ leads: [], properties: [], followUps: [], logs: [], settings: defaultSettings() })
+/** Sample records, only when the broker asks for them. */
 const fresh = (): Db => ({
   ...createSeed(),
   logs: [],
@@ -32,18 +34,24 @@ const fresh = (): Db => ({
 function load(): Db {
   try {
     const saved = localStorage.getItem(KEY)
-    if (saved) return complete(JSON.parse(saved) as Db)
+    if (saved) {
+      started = true
+      return complete(JSON.parse(saved) as Db)
+    }
   } catch {
-    // Unreadable or blocked storage: start from the demo data.
+    // Unreadable or blocked storage: start empty.
   }
-  return fresh()
+  return empty()
 }
 
+/** False until this device holds the broker's own choice of records, even an empty one. */
+let started = false
 let db = load()
 const listeners = new Set<() => void>()
 
 function set(next: Db) {
   db = next
+  started = true
   try {
     localStorage.setItem(KEY, JSON.stringify(db))
   } catch {
@@ -53,6 +61,12 @@ function set(next: Db) {
 }
 
 export const getDb = () => db
+/** Keeps the records as they are, and stops showing the welcome screen. */
+export const markStarted = () => {
+  if (!started) set(db)
+}
+export const useStarted = () =>
+  useSyncExternalStore((l) => (listeners.add(l), () => listeners.delete(l)), () => started)
 export const subscribe = (l: () => void) => (listeners.add(l), () => listeners.delete(l))
 
 export const useDb = () =>
@@ -132,5 +146,14 @@ export const saveSettings = (settings: Settings) => set({ ...db, settings })
 export const resetDemo = () => set({ ...fresh(), settings: db.settings })
 export const startEmpty = () => set({ ...db, leads: [], properties: [], followUps: [], logs: [] })
 /** Removes everything, including the broker's own details. */
-export const wipe = () => set({ leads: [], properties: [], followUps: [], logs: [], settings: defaultSettings() })
+export const wipe = () => {
+  db = empty()
+  started = false
+  try {
+    localStorage.removeItem(KEY)
+  } catch {
+    // Nothing was stored.
+  }
+  listeners.forEach((l) => l())
+}
 export const replaceData = (next: Db) => set(complete(next))

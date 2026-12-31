@@ -1,5 +1,7 @@
+import { Send } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import { ActionRow, ContactButtons } from '@/components/Actions'
 import { Empty, KindBadge, Page, Panel, Row, stageLabel } from '@/components/common'
 import { FollowUpForm } from '@/components/FollowUpForm'
 import { FollowUpRow } from '@/components/FollowUpRow'
@@ -39,6 +41,12 @@ export function LeadDetail() {
 
   const matches = matchesForLead(lead, properties, settings)
   const chosen = matches.filter((m) => selected.includes(m.property.id)).map((m) => m.property)
+  // Flats that still need checking are not offered for sharing.
+  const shareable = matches.filter((m) => m.kind !== 'verify').map((m) => m.property)
+  const share = (list: Property[]) => {
+    setSharing(list)
+    setPanel('share')
+  }
   const r = lead.requirement
   const tasks = followUps.filter((f) => f.leadId === lead.id && !f.done)
   const history = logs.filter((l) => l.leadId === lead.id)
@@ -51,16 +59,14 @@ export function LeadDetail() {
       action={<Button variant="outline" className="h-10" onClick={() => setPanel('edit')}>Edit</Button>}
     >
       <StatusBand status={leadStatus(lead, followUps)} className="min-h-11 rounded-2xl text-sm" />
-      <div className="flex flex-wrap items-center gap-2">
-        <Button asChild variant="outline" className="h-10"><a href={`tel:+${lead.phone}`}>Call +{lead.phone}</a></Button>
-        <NativeSelect aria-label="Stage" value={lead.stage} onChange={(e) => touchLead(lead.id, { stage: e.target.value as Stage })}>
-          {Object.entries(stageLabel).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-        </NativeSelect>
-        <Button variant={lead.paused ? 'default' : 'outline'} aria-pressed={lead.paused} onClick={() => touchLead(lead.id, { paused: !lead.paused })}>
-          {lead.paused ? 'Paused' : 'Pause'}
-        </Button>
-        <Button variant="ghost" onClick={() => touchLead(lead.id, { archived: !lead.archived })}>{lead.archived ? 'Restore' : 'Archive'}</Button>
-      </div>
+      <ActionRow>
+        <ContactButtons phone={lead.phone} />
+        {shareable.length > 0 && (
+          <Button onClick={() => share(chosen.length ? chosen : shareable)}>
+            <Send aria-hidden /> Share {chosen.length || shareable.length} {(chosen.length || shareable.length) === 1 ? 'flat' : 'flats'}
+          </Button>
+        )}
+      </ActionRow>
 
       {!matches.length && (
         <Empty>
@@ -107,7 +113,7 @@ export function LeadDetail() {
       })}
       {chosen.length > 0 && (
         <div className="sticky bottom-20 z-10 md:bottom-4">
-          <Button className="h-14 w-full rounded-[22px] text-base font-bold shadow-lg" onClick={() => { setSharing(chosen); setPanel('share') }}>
+          <Button className="h-14 w-full rounded-[22px] text-base font-bold shadow-lg" onClick={() => share(chosen)}>
             Share {chosen.length} on WhatsApp
           </Button>
         </div>
@@ -126,6 +132,18 @@ export function LeadDetail() {
           {h.outcome === 'sent' ? 'sent' : h.outcome === 'not_sent' ? 'not sent' : 'WhatsApp opened, not confirmed'}
         </p>
       ))}
+
+      {/* Rarely needed, so kept out of the way at the end. */}
+      <div className="flex flex-wrap items-center gap-2 border-t pt-4">
+        <span className="text-sm font-semibold">Stage</span>
+        <NativeSelect aria-label="Stage" value={lead.stage} onChange={(e) => touchLead(lead.id, { stage: e.target.value as Stage })}>
+          {Object.entries(stageLabel).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+        </NativeSelect>
+        <Button variant={lead.paused ? 'default' : 'outline'} aria-pressed={lead.paused} onClick={() => touchLead(lead.id, { paused: !lead.paused })}>
+          {lead.paused ? 'Paused' : 'Pause'}
+        </Button>
+        <Button variant="ghost" onClick={() => touchLead(lead.id, { archived: !lead.archived })}>{lead.archived ? 'Restore' : 'Archive'}</Button>
+      </div>
 
       <Panel compact open={!!visitFor} onClose={() => setVisitFor('')} title={`Visit for ${lead.name}`}>
         {properties.filter((p) => p.id === visitFor).map((p) => (
