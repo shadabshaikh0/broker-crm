@@ -12,16 +12,23 @@ const tones: Record<Tone, [string, LucideIcon]> = {
   grey: ['bg-muted text-muted-foreground', CircleMinus],
 }
 
-/** Every list entry starts with its status, in words and colour. */
-export function StatusCard({ status, children }: { status: Status<string>; children: ReactNode }) {
+/** The status in words and colour. */
+export function StatusBand({ status, className }: { status: Status<string>; className?: string }) {
   const [colour, Icon] = tones[status.tone]
   return (
+    <div className={cn('flex min-h-9 items-center gap-2 px-4 py-1.5 text-[13px]', colour, className)}>
+      <Icon className="size-4 shrink-0" aria-hidden />
+      <span className="font-bold whitespace-nowrap">{status.label}</span>
+      {status.detail && <span className="ml-auto truncate">{status.detail}</span>}
+    </div>
+  )
+}
+
+/** Every list entry starts with its status. */
+export function StatusCard({ status, children }: { status: Status<string>; children: ReactNode }) {
+  return (
     <Row className="h-full gap-0 overflow-hidden p-0">
-      <div className={cn('flex min-h-9 items-center gap-2 px-4 py-1.5 text-[13px]', colour)}>
-        <Icon className="size-4 shrink-0" aria-hidden />
-        <span className="font-bold whitespace-nowrap">{status.label}</span>
-        {status.detail && <span className="ml-auto truncate">{status.detail}</span>}
-      </div>
+      <StatusBand status={status} />
       <div className="flex gap-3 p-4">{children}</div>
     </Row>
   )

@@ -15,7 +15,7 @@ const label: Record<Status, string> = {
 }
 
 export function SyncPanel() {
-  const { status, email, sheetId, message } = useSync()
+  const { status, email, sheetId, message, stuck } = useSync()
   return (
     <div className="space-y-2 *:data-[slot=button]:h-11 *:data-[slot=button]:w-full *:data-[slot=button]:font-bold">
       {email && (
@@ -49,7 +49,15 @@ export function SyncPanel() {
           <a href={`https://docs.google.com/spreadsheets/d/${sheetId}`} target="_blank" rel="noreferrer">Open my Sheet</a>
         </Button>
       )}
-      {email && <Button variant="ghost" onClick={() => signOut()}>Sign out</Button>}
+      {email && (
+        <Button variant="ghost"
+          onClick={() => confirm('Sign out? Changes are saved to your Google Drive first. Records that are safely there are removed from this device.') && signOut()}>
+          Sign out
+        </Button>
+      )}
+      {stuck && (
+        <Button variant="outline" onClick={() => signOut({ keep: true })}>Sign out and keep records on this device</Button>
+      )}
     </div>
   )
 }
@@ -61,7 +69,7 @@ export function DisconnectGoogle() {
   return (
     <div className="mt-8 text-center">
       <Button variant="link" className="h-11 text-destructive"
-        onClick={() => confirm('Remove this app’s access to your Google account on all your devices?') && signOut(true)}>
+        onClick={() => confirm('Remove this app’s access to your Google account on all your devices? Your records are saved to your Drive first, then removed from this device.') && signOut({ disconnect: true })}>
         Disconnect Google
       </Button>
     </div>
