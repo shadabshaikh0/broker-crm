@@ -1,4 +1,4 @@
-import { formatPrice } from './format'
+import { formatInr, formatPrice } from './format'
 import type { Property, Settings } from './types'
 
 /** Digits with country code, or null. A bare 10-digit number is treated as Indian. */
@@ -19,9 +19,11 @@ export function normalizePhone(input: string): string | null {
 
 /** Allow-list of the only property fields a customer may see. */
 function publicFields(p: Property) {
-  const { name, locality, bhk, carpet, price, transaction, parking, readyToMove } = p
-  return { name, locality, bhk, carpet, price, transaction, parking, readyToMove }
+  const { name, locality, bhk, carpet, price, transaction, parking, readyToMove, furnishing, floor, totalFloors, deposit } = p
+  return { name, locality, bhk, carpet, price, transaction, parking, readyToMove, furnishing, floor, totalFloors, deposit }
 }
+
+const furnishingLabel = { furnished: 'Furnished', semi: 'Semi-furnished', unfurnished: 'Unfurnished' }
 
 /** What is drawn on a flat's picture. Built from the same allow-list as the message. */
 export function cardFacts(property: Property) {
@@ -31,7 +33,15 @@ export function cardFacts(property: Property) {
     locality: p.locality,
     price: formatPrice(p),
     forWhat: p.transaction === 'buy' ? 'For sale' : 'For rent',
-    chips: [`${p.bhk} BHK`, p.carpet ? `${p.carpet} sq. ft.` : '', p.parking ? 'Parking' : '', p.readyToMove ? 'Ready to move' : ''].filter(Boolean),
+    chips: [
+      `${p.bhk} BHK`,
+      p.carpet ? `${p.carpet} sq. ft.` : '',
+      p.furnishing ? furnishingLabel[p.furnishing] : '',
+      p.floor ? `Floor ${p.floor}${p.totalFloors ? ` of ${p.totalFloors}` : ''}` : '',
+      p.parking ? 'Parking' : '',
+      p.readyToMove ? 'Ready to move' : '',
+      p.transaction === 'rent' && p.deposit ? `Deposit ${formatInr(p.deposit)}` : '',
+    ].filter(Boolean),
   }
 }
 

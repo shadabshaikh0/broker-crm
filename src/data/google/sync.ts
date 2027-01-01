@@ -137,7 +137,11 @@ async function photos(access: string) {
 }
 
 async function push(overwrite = false) {
-  if (!current) return
+  // Opened without internet: the change is kept and sent when the connection returns.
+  if (!current) {
+    if (!navigator.onLine) show({ status: 'offline' })
+    return
+  }
   const { owner, sheetId, stamp } = link()!
   // Another person signed in on this phone in a second tab.
   if (owner !== current.sub) return show({ status: 'reconnect' })
