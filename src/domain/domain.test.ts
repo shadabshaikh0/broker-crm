@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { BROKER_ID, createSeed, rahulRequirement } from '@/data/seed'
-import { matchesForLead, matchesForProperty, matchOne } from './matching'
+import { matchesForLead, matchesForProperty, matchOne, priceDropAfter, toTell } from './matching'
 import type { Lead, Property } from './types'
-import { cardFacts, draftMessage, normalizePhone, signature, visitMessage, whatsappUrl } from './whatsapp'
+import { brokerMessage, cardFacts, draftMessage, normalizePhone, ownerVisitMessage, signature, visitMessage, whatsappUrl } from './whatsapp'
 
 const settings = { toleranceEnabled: true, tolerancePercent: 10 }
 const { properties } = createSeed()
@@ -77,6 +77,12 @@ describe('whatsapp', () => {
     expect(text).toContain('2 January')
     expect(text).not.toMatch(/OWNERNAME|INTERNAL/)
   })
+  it('tells the owner when, without naming the customer', () => {
+    const text = ownerVisitMessage(flat({ ownerName: 'S. Kulkarni', internalNotes: 'INTERNAL' }), '2027-01-02T05:30:00Z')
+    expect(text).toContain('Hello S. Kulkarni')
+    expect(text).toContain('2 January')
+    expect(text).not.toMatch(/Rahul|9876543210|INTERNAL/)
+  })
   it('signs only when the broker has entered details', () => {
     const none = { brokerName: ' ', businessName: '', brokerPhone: '' }
     expect(signature(none)).toBe('')
@@ -103,5 +109,46 @@ describe('details on a flat picture', () => {
     const p = { ...createSeed().properties[0], furnishing: 'semi' as const, floor: 3, totalFloors: 7, deposit: 100_000 }
     expect(cardFacts({ ...p, transaction: 'rent' }).chips).toEqual(expect.arrayContaining(['Semi-furnished', 'Floor 3 of 7', 'Deposit ₹1 lakh']))
     expect(cardFacts({ ...p, transaction: 'buy' }).chips.join()).not.toContain('Deposit')
+  })
+})
+
+describe('price drops and reactions', () => {
+  const now = new Date().toISOString()
+  const cut = flat({ price: 8_000_000, priceDrop: { from: 8_200_000, at: now } })
+  const said = (reason: string, price: number): Lead => ({
+    ...rahul, reactions: { [green.id]: { verdict: 'rejected', reason, price, at: now } },
+  })
+
+  it('remembers a cut, keeps it through other edits and drops it when the price rises', () => {
+    expect(priceDropAfter(green, { ...green, price: 8_000_000 }, now)).toEqual({ from: 8_200_000, at: now })
+    expect(priceDropAfter(cut, cut, now)).toEqual(cut.priceDrop)
+    expect(priceDropAfter(cut, { ...cut, price: 8_100_000 }, now)).toBeUndefined()
+    expect(priceDropAfter(green, { price: 30_000, transaction: 'rent' }, now)).toBeUndefined()
+  })
+  it('lists who to tell until the new price is sent', () => {
+    const sent = { id: '1', leadId: 'r', propertyIds: [green.id], at: new Date(Date.now() + 1000).toISOString(), outcome: 'sent' as const }
+    expect(toTell(cut, [rahul], [], settings)).toHaveLength(1)
+    expect(toTell(cut, [rahul], [sent], settings)).toHaveLength(0)
+    expect(draftMessage('Rahul', [cut])).toContain('Price reduced, was ₹82 lakh')
+  })
+  it('keeps a rejected flat away unless its price was the reason and has fallen', () => {
+    expect(run(green, said('Location', 8_200_000))).toBeNull()
+    expect(run(cut, said('Location', 8_200_000))).toBeNull()
+    expect(run(green, said('Price', 8_200_000))).toBeNull()
+    expect(run(cut, said('Price', 8_200_000))).not.toBeNull()
+  })
+})
+
+describe('location and broker messages', () => {
+  const p = flat({ mapLink: 'Green Heights https://maps.app.goo.gl/abc', ownerName: 'OWNERNAME', landmark: 'LANDMARK', internalNotes: 'INTERNAL' })
+  it('sends the link to customers', () => {
+    expect(draftMessage('Rahul', [p])).toContain('Location: https://maps.app.goo.gl/abc')
+    expect(visitMessage('Rahul', p, '2027-01-02T05:30:00Z')).toContain('https://maps.app.goo.gl/abc')
+  })
+  it('tells other brokers nothing that identifies the flat', () => {
+    const text = brokerMessage(p)
+    expect(text).toContain('2 BHK for sale in NIBM')
+    expect(text).not.toMatch(/Green Heights|maps\.|OWNERNAME|LANDMARK|INTERNAL/)
+    expect(whatsappUrl(undefined, 'hi')).toBe('https://wa.me/?text=hi')
   })
 })

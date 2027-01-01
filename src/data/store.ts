@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { priceDropAfter } from '@/domain/matching'
 import type { CommunicationLog, FollowUp, Lead, Property, Settings } from '@/domain/types'
 import { BROKER_ID, createSeed, LOCALITIES } from './seed'
 
@@ -108,6 +109,7 @@ export function saveProperty(input: PropertyInput): string {
     brokerId: BROKER_ID,
     createdAt: old?.createdAt ?? now(),
     updatedAt: now(),
+    priceDrop: priceDropAfter(old, input, now()),
   }
   set({ ...db, properties: upsert(db.properties, property) })
   return property.id

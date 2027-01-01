@@ -1,11 +1,12 @@
 import { InstallCard } from '@/components/InstallCard'
-import { Building2, CalendarCheck, House, Phone, Send, UserPlus, type LucideIcon } from 'lucide-react'
+import { Building2, CalendarCheck, House, Phone, Send, TrendingDown, UserPlus, type LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Page, Row } from '@/components/common'
 import { Button } from '@/components/ui/button'
 import { saveFollowUp, touchProperty, useDb } from '@/data/store'
-import { newMatches } from '@/domain/matching'
+import { newMatches, recentDrop, toTell } from '@/domain/matching'
+import { formatPrice } from '@/domain/format'
 import { isUnchecked } from '@/domain/status'
 import { dayDiff, formatDue } from '@/lib/dates'
 import { cn } from '@/lib/utils'
@@ -45,7 +46,7 @@ function AddTile({ to, icon: Icon, title, hint }: { to: string; icon: LucideIcon
 }
 
 export function Home() {
-  const { leads, properties, followUps, settings } = useDb()
+  const { leads, properties, followUps, logs, settings } = useDb()
 
   const calls = followUps
     .filter((f) => !f.done && dayDiff(f.due) <= 0)
@@ -55,10 +56,20 @@ export function Home() {
       return lead ? [{ f, lead }] : []
     })
   const toSend = leads
-    .map((lead) => ({ lead, matches: newMatches(lead, properties, settings) }))
+    .map((lead) => ({
+      lead,
+      // A price cut has its own task, so it is not listed twice.
+      matches: newMatches(lead, properties, settings).filter((m) => {
+        const drop = recentDrop(m.property)
+        return !drop || m.kind === 'verify' || lead.createdAt > drop.at
+      }),
+    }))
     .filter((x) => x.matches.length)
   const toCheck = properties.filter(isUnchecked)
-  const count = calls.length + toSend.length + toCheck.length
+  const cuts = properties
+    .map((p) => ({ p, tell: toTell(p, leads, logs, settings) }))
+    .filter((x) => x.tell.length)
+  const count = calls.length + toSend.length + toCheck.length + cuts.length
 
   return (
     <Page title="Today" subtitle={new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}>
@@ -94,6 +105,14 @@ export function Home() {
             title={`New ${matches.length === 1 ? 'flat' : 'flats'} for ${lead.name}`}
             detail={matches.map((m) => m.property.name).join(', ')}>
             <Button asChild><Link to={`/leads/${lead.id}`}>See and send</Link></Button>
+          </Task>
+        ))}
+        {cuts.map(({ p, tell }) => (
+          <Task key={p.id} to={`/properties/${p.id}`} icon={TrendingDown}
+            title={`Price dropped: ${p.name}`}
+            detail={`${formatPrice({ ...p, price: p.priceDrop!.from })} to ${formatPrice(p)}. Tell ${tell.map((m) => m.lead.name).join(', ')}.`}>
+            <Button asChild><Link to={`/properties/${p.id}`}>Tell them</Link></Button>
+            <Button variant="outline" onClick={() => touchProperty(p.id, { priceDrop: { ...p.priceDrop!, done: true } })}>Skip</Button>
           </Task>
         ))}
         {toCheck.map((p) => (

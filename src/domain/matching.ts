@@ -1,5 +1,5 @@
 import { formatInr } from './format'
-import type { Lead, Property, Settings, Strictness } from './types'
+import type { CommunicationLog, Lead, Property, Settings, Strictness } from './types'
 
 export type MatchKind = 'exact' | 'near' | 'verify'
 
@@ -12,6 +12,8 @@ export interface Match {
 
 export type MatchSettings = Pick<Settings, 'toleranceEnabled' | 'tolerancePercent'>
 
+export const PRICE_REASON = 'Price'
+
 export const isActiveLead = (l: Lead) =>
   !l.paused && !l.archived && l.stage !== 'closed' && l.stage !== 'lost'
 
@@ -22,6 +24,9 @@ export function matchOne(lead: Lead, property: Property, settings: MatchSettings
   if (!isActiveLead(lead) || property.status !== 'available') return null
   if (property.transaction !== r.transaction || property.propertyType !== r.propertyType) return null
   if (!r.bhks.includes(property.bhk) || !r.localities.includes(property.locality)) return null
+  // A flat they turned down stays away, unless it was the price and the price has come down.
+  const said = lead.reactions?.[property.id]
+  if (said?.verdict === 'rejected' && !(said.reason === PRICE_REASON && property.price < said.price)) return null
 
   const good: string[] = []
   const near: string[] = []
@@ -104,5 +109,33 @@ export function newMatches(lead: Lead, properties: Property[], settings: MatchSe
   const seen = lead.matchesSeenAt ?? ''
   return matchesForLead(lead, properties, settings).filter(
     (m) => m.property.updatedAt > seen || lead.updatedAt > seen,
+  )
+}
+
+const DROP_LASTS = 14 * 86_400_000
+
+/** A price cut that is still news. */
+export function recentDrop(p: Property) {
+  const d = p.priceDrop
+  return d && p.status === 'available' && Date.now() - Date.parse(d.at) < DROP_LASTS ? d : undefined
+}
+
+/** The price cut to remember after a flat is saved. */
+export function priceDropAfter(old: Property | undefined, next: Pick<Property, 'price' | 'transaction'>, at: string): Property['priceDrop'] {
+  // A switch between sale and rent is not a price cut.
+  if (!old || old.transaction !== next.transaction || next.price > old.price) return undefined
+  return next.price < old.price ? { from: old.price, at } : old.priceDrop
+}
+
+/** Customers who matched before or after a price cut and have not been sent the new price. */
+export function toTell(property: Property, leads: Lead[], logs: CommunicationLog[], settings: MatchSettings): Match[] {
+  const drop = recentDrop(property)
+  if (!drop || drop.done) return []
+  return matchesForProperty(property, leads, settings).filter(
+    (m) =>
+      m.kind !== 'verify' &&
+      // Someone added after the cut never knew the old price.
+      m.lead.createdAt <= drop.at &&
+      !logs.some((l) => l.outcome === 'sent' && l.leadId === m.lead.id && l.propertyIds.includes(property.id) && l.at >= drop.at),
   )
 }

@@ -1,4 +1,5 @@
 import { formatInr, formatPrice } from './format'
+import { recentDrop } from './matching'
 import type { Property, Settings } from './types'
 
 /** Digits with country code, or null. A bare 10-digit number is treated as Indian. */
@@ -17,10 +18,15 @@ export function normalizePhone(input: string): string | null {
   return /^[1-9]\d{7,14}$/.test(digits) ? digits : null
 }
 
+/** The link in what was pasted. Maps often copies the place name along with it. */
+export const mapUrl = (text: string | undefined) => text?.match(/https?:\/\/\S+/)?.[0]
+
 /** Allow-list of the only property fields a customer may see. */
 function publicFields(p: Property) {
   const { name, locality, bhk, carpet, price, transaction, parking, readyToMove, furnishing, floor, totalFloors, deposit } = p
-  return { name, locality, bhk, carpet, price, transaction, parking, readyToMove, furnishing, floor, totalFloors, deposit }
+  const map = mapUrl(p.mapLink)
+  const was = recentDrop(p)?.from
+  return { name, locality, bhk, carpet, price, transaction, parking, readyToMove, furnishing, floor, totalFloors, deposit, map, was }
 }
 
 const furnishingLabel = { furnished: 'Furnished', semi: 'Semi-furnished', unfurnished: 'Unfurnished' }
@@ -66,7 +72,9 @@ export function draftMessage(leadName: string, properties: Property[], sign = ''
       [`${p.bhk} BHK`, p.carpet ? `${p.carpet} sq. ft. carpet` : null, formatPrice(p)]
         .filter(Boolean)
         .join(' · '),
-    ].join('\n'),
+      p.was ? `Price reduced, was ${formatPrice({ ...p, price: p.was })}` : null,
+      p.map ? `Location: ${p.map}` : null,
+    ].filter(Boolean).join('\n'),
   )
   return [
     `Hi ${leadName.trim().split(/\s+/)[0]} 👋`,
@@ -77,22 +85,53 @@ export function draftMessage(leadName: string, properties: Property[], sign = ''
   ].join('\n\n')
 }
 
-export function visitMessage(leadName: string, property: Property, due: string, sign = ''): string {
-  const p = publicFields(property)
+const visitTime = (due: string) => {
   const d = new Date(due)
   const day = d.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })
-  const time = d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })
+  return `${day} at ${d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}`
+}
+
+/** Says when, never who: the customer's name and number stay with the broker. */
+export function ownerVisitMessage(property: Property, due: string, sign = ''): string {
+  return [
+    `Hello ${property.ownerName?.trim() ?? ''}`.trim() + ' 👋',
+    `I am bringing a customer to see your flat at *${property.name}, ${property.locality}* on ${visitTime(due)}.`,
+    'Please confirm the time works and the flat can be opened.',
+    ...(sign ? [sign] : []),
+  ].join('\n\n')
+}
+
+export function visitMessage(leadName: string, property: Property, due: string, sign = ''): string {
+  const p = publicFields(property)
   return [
     `Hi ${leadName.trim().split(/\s+/)[0]} 👋`,
-    `Your visit to *${p.name}, ${p.locality}* is booked for ${day} at ${time}.`,
-    `${p.bhk} BHK · ${formatPrice(p)}`,
+    `Your visit to *${p.name}, ${p.locality}* is booked for ${visitTime(due)}.`,
+    [`${p.bhk} BHK · ${formatPrice(p)}`, p.map ? `Location: ${p.map}` : ''].filter(Boolean).join('\n'),
     'Please reply to confirm. See you there!',
     ...(sign ? [sign] : []),
   ].join('\n\n')
 }
 
-export function whatsappUrl(phone: string, message: string): string {
-  const digits = normalizePhone(phone)
-  if (!digits) throw new Error('Enter a valid number with country code.')
+/** For broker groups: nothing that says which building or whose flat it is. */
+export function brokerMessage(property: Property, sign = ''): string {
+  const p = publicFields(property)
+  const details = [
+    p.furnishing ? furnishingLabel[p.furnishing] : '',
+    p.parking ? 'Parking' : '',
+    p.readyToMove ? 'Ready to move' : '',
+    p.transaction === 'rent' && p.deposit ? `Deposit ${formatInr(p.deposit)}` : '',
+  ].filter(Boolean).join(' · ')
+  return [
+    `*${p.bhk} BHK for ${p.transaction === 'buy' ? 'sale' : 'rent'} in ${p.locality}*`,
+    [[p.carpet ? `${p.carpet} sq. ft. carpet` : '', formatPrice(p)].filter(Boolean).join(' · '), details].filter(Boolean).join('\n'),
+    'Message me if you have a client.',
+    ...(sign ? [sign] : []),
+  ].join('\n\n')
+}
+
+/** Without a number, WhatsApp asks which chat or group to send to. */
+export function whatsappUrl(phone: string | undefined, message: string): string {
+  const digits = phone === undefined ? '' : normalizePhone(phone)
+  if (digits === null) throw new Error('Enter a valid number with country code.')
   return `https://wa.me/${digits}?text=${encodeURIComponent(message)}`
 }

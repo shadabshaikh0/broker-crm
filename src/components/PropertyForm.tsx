@@ -9,7 +9,7 @@ import { newId, saveProperty, useDb } from '@/data/store'
 import { formatInr } from '@/domain/format'
 import { ownerForm, parseOwnerReply } from '@/domain/forms'
 import type { Furnishing, Property, PropertyStatus, Transaction } from '@/domain/types'
-import { normalizePhone, signature } from '@/domain/whatsapp'
+import { mapUrl, normalizePhone, signature } from '@/domain/whatsapp'
 import { Chips, Field } from './common'
 import { PasteForm } from './PasteForm'
 import { Photo } from './Photo'
@@ -62,6 +62,7 @@ export function PropertyForm({ property: p, onSaved }: { property?: Property; on
   const [floor, setFloor] = useState(String(p?.floor ?? ''))
   const [totalFloors, setTotalFloors] = useState(String(p?.totalFloors ?? ''))
   const [landmark, setLandmark] = useState(p?.landmark ?? '')
+  const [mapLink, setMapLink] = useState(p?.mapLink ?? '')
   const [ownerName, setOwnerName] = useState(p?.ownerName ?? '')
   const [ownerPhone, setOwnerPhone] = useState(p?.ownerPhone ?? '')
   const [brokerage, setBrokerage] = useState(p?.brokerage ?? '')
@@ -129,7 +130,9 @@ export function PropertyForm({ property: p, onSaved }: { property?: Property; on
     if (!locality) next.locality = 'Pick a locality.'
     if (!bhk.length) next.bhk = 'Pick a size.'
     if (!(rupees > 0)) next.price = 'Enter the price.'
+    if (mapLink.trim() && !mapUrl(mapLink)) next.map = 'Paste a link that starts with https://'
     setErrors(next)
+    if (next.map) setShowMore(true)
     if (Object.keys(next).length) return
     setBusy(true)
     try {
@@ -158,6 +161,7 @@ export function PropertyForm({ property: p, onSaved }: { property?: Property; on
         floor: num(floor),
         totalFloors: num(totalFloors),
         landmark,
+        mapLink: mapUrl(mapLink),
         ownerName,
         ownerPhone,
         brokerage,
@@ -249,6 +253,9 @@ export function PropertyForm({ property: p, onSaved }: { property?: Property; on
           <Field label="Total floors"><Input type="number" value={totalFloors} onChange={(e) => setTotalFloors(e.target.value)} /></Field>
         </div>
         <Field label="Landmark"><Input value={landmark} onChange={(e) => setLandmark(e.target.value)} /></Field>
+        <Field label="Google Maps link (sent to customers)" error={errors.map}>
+          <Input value={mapLink} onChange={(e) => setMapLink(e.target.value)} placeholder="In Maps: Share, then Copy link" />
+        </Field>
         <p className="border-t pt-3 text-sm font-medium">Private: never shared with customers</p>
         <Field label="Owner name"><Input value={ownerName} onChange={(e) => setOwnerName(e.target.value)} /></Field>
         <Field label="Owner phone"><Input type="tel" value={ownerPhone} onChange={(e) => setOwnerPhone(e.target.value)} /></Field>
