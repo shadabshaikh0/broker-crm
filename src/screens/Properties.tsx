@@ -8,12 +8,13 @@ import { Grouped, StatusCard } from '@/components/StatusCard'
 import { Button } from '@/components/ui/button'
 import { useDb } from '@/data/store'
 import { formatPrice } from '@/domain/format'
+import { matchesForProperty } from '@/domain/matching'
 import { findProperties, noPropertyFilter, type PropertyFilter } from '@/domain/search'
 import type { Furnishing, PropertyStatus } from '@/domain/types'
 import { isUnchecked, propertyGroups, propertyStatus } from '@/domain/status'
 
 export function Properties() {
-  const { properties, settings } = useDb()
+  const { properties, leads, settings } = useDb()
   const [params, setParams] = useSearchParams()
   const navigate = useNavigate()
   const [f, set] = useRemembered<PropertyFilter>('properties', noPropertyFilter)
@@ -58,21 +59,27 @@ export function Properties() {
       </SearchBar>
       {!shown.length && <Empty>{active.length || f.query ? 'No properties match. Try removing a filter.' : 'No properties here.'}</Empty>}
       <Grouped groups={propertyGroups} items={shown} groupOf={(p) => propertyStatus(p).group}>
-        {(p) => (
-          <Link key={p.id} to={`/properties/${p.id}`} className="press block">
-            <StatusCard status={propertyStatus(p)}>
-              {p.photoIds?.[0]
-                ? <Photo id={p.photoIds[0]} alt="" className="size-20 shrink-0 rounded-2xl" />
-                : <span className="grid size-20 shrink-0 place-items-center rounded-2xl bg-muted text-muted-foreground"><Building2 className="size-6" aria-hidden /></span>}
-              <div className="min-w-0 flex-1">
-                <p className="line-clamp-2 text-base font-bold">{p.name}</p>
-                <p className="truncate text-sm text-muted-foreground">{p.bhk} BHK · {p.locality}</p>
-                <p className="mt-1 text-lg font-bold">{formatPrice(p)}</p>
-                <p className="text-[13px] text-muted-foreground">For {p.transaction === 'buy' ? 'sale' : 'rent'}</p>
-              </div>
-            </StatusCard>
-          </Link>
-        )}
+        {(p) => {
+          const count = matchesForProperty(p, leads, settings).length
+          return (
+            <Link key={p.id} to={`/properties/${p.id}`} className="press block">
+              <StatusCard status={propertyStatus(p)}>
+                {p.photoIds?.[0]
+                  ? <Photo id={p.photoIds[0]} alt="" className="size-20 shrink-0 rounded-2xl" />
+                  : <span className="grid size-20 shrink-0 place-items-center rounded-2xl bg-muted text-muted-foreground"><Building2 className="size-6" aria-hidden /></span>}
+                <div className="min-w-0 flex-1">
+                  <p className="line-clamp-2 text-base font-bold">{p.name}</p>
+                  <p className="truncate text-sm text-muted-foreground">{p.bhk} BHK · {p.locality}</p>
+                  <p className="mt-1 text-lg font-bold">{formatPrice(p)}</p>
+                  <p className="text-[13px] text-muted-foreground">
+                    For {p.transaction === 'buy' ? 'sale' : 'rent'}
+                    {p.status === 'available' && <> · <span className="font-bold text-primary">{count} matching {count === 1 ? 'customer' : 'customers'}</span></>}
+                  </p>
+                </div>
+              </StatusCard>
+            </Link>
+          )
+        }}
       </Grouped>
       <Panel open={params.has('add')} onClose={() => setParams({})} title="Add property">
         <PropertyForm onSaved={(id) => navigate(`/properties/${id}`, { replace: true })} />
