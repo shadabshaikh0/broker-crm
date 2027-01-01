@@ -97,3 +97,11 @@ describe('flat pictures', () => {
     expect(draftMessage('Rahul', [a])).not.toContain('1. ')
   })
 })
+
+describe('details on a flat picture', () => {
+  it('shows furnishing and floor, and a deposit only for rent', () => {
+    const p = { ...createSeed().properties[0], furnishing: 'semi' as const, floor: 3, totalFloors: 7, deposit: 100_000 }
+    expect(cardFacts({ ...p, transaction: 'rent' }).chips).toEqual(expect.arrayContaining(['Semi-furnished', 'Floor 3 of 7', 'Deposit ₹1 lakh']))
+    expect(cardFacts({ ...p, transaction: 'buy' }).chips.join()).not.toContain('Deposit')
+  })
+})

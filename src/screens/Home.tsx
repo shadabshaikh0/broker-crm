@@ -1,3 +1,4 @@
+import { InstallCard } from '@/components/InstallCard'
 import { Building2, CalendarCheck, House, Phone, Send, UserPlus, type LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
@@ -65,6 +66,8 @@ export function Home() {
         <AddTile to="/leads?add=1" icon={UserPlus} title="Add lead" hint="Someone wants a flat" />
         <AddTile to="/properties?add=1" icon={Building2} title="Add property" hint="You got a new flat" />
       </div>
+
+      <InstallCard />
 
       <h2 className="text-lg font-bold">{count ? `To do (${count})` : 'To do'}</h2>
       {!count && (
