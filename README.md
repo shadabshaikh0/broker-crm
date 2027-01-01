@@ -34,20 +34,142 @@ A mobile-first CRM for independent property brokers that **stores no customer da
 ## The problem
 Independent brokers run their business from WhatsApp chats and memory. Enquiries get buried, follow-ups are forgotten, and when a new flat arrives it is hard to recall who wanted it. The app has to work on a phone, need no training, and cost the broker nothing.
 
-## What it does
-| Area | Features |
-|---|---|
-| **Capture** | Send a customer or owner a question form on WhatsApp and paste the reply to fill the record. Unfinished entries are kept. |
-| **Match** | Exact, near and "verify" matches in both directions, with the reason for each. |
-| **Share** | A message and a details picture, plus up to 10 photos. Owner details and private notes are never included. A separate version for broker groups hides the society and location. |
-| **Follow up** | Calls and site visits, messages to customer and owner, customer reactions, price drop alerts. |
-| **Keep** | Works offline, installs to the home screen, backup and CSV export, optional sync to Google. |
+## Features
+Tap a heading to open it.
+
+<details>
+<summary><b>📝 Adding customers and flats</b></summary>
+<br>
+
+- Send the customer or owner a ready question form on WhatsApp
+- Paste the reply and the fields fill themselves, including lakh, crore and rent amounts
+- Quick picks for budgets and amounts, society name suggestions, and new areas added from the form
+- Required fields are pointed out one by one, and unfinished entries are kept
+- Warnings for a customer with the same number and for a flat that looks already added
+- Up to 10 photos per flat, and a location link
+
+</details>
+
+<details>
+<summary><b>🎯 Matching</b></summary>
+<br>
+
+- Works both ways: flats for a customer, and customers for a flat
+- Exact, near and "verify before sharing" groups, each with its reason
+- Needs can be a must-have or a nice-to-have
+- Optional 5, 10 or 15 percent allowance over budget, or a strict maximum
+- Counts of matching flats and customers on every card
+
+</details>
+
+<details>
+<summary><b>✅ Today screen</b></summary>
+<br>
+
+- Calls and site visits due or late, with one tap to call or mark done
+- New flats to send to a customer
+- Price drops, with the customers to tell
+- Flats not confirmed with the owner for over two weeks
+- A three-step getting started list for a new broker
+
+</details>
+
+<details>
+<summary><b>📤 Sharing on WhatsApp</b></summary>
+<br>
+
+- A ready message that can be edited before sending, signed with the broker's name and number
+- A picture with photos, price and details, drawn on the phone
+- Extra photos sent in parts, keeping each flat together
+- Several flats in one message
+- A version for other brokers without society, owner or location
+- Records what was sent, and whether the broker confirmed sending it
+
+</details>
+
+<details>
+<summary><b>📅 Follow-ups and visits</b></summary>
+<br>
+
+- Calls and site visits grouped as overdue, today and coming up
+- One-tap times and ready notes
+- Booking a visit offers a message for the customer and one for the owner
+- Liked or not interested, with the reason
+- Reschedule, complete, or undo
+
+</details>
+
+<details>
+<summary><b>🔎 Search and filters</b></summary>
+<br>
+
+- Search by name, number, area, society, owner or note
+- One-tap chips for buy or rent, BHK and area
+- More filters for budget, stage, status and furnishing, plus sorting
+- Status bands that show what needs action, what is on hold and what is closed
+- Pause or archive a customer
+
+</details>
+
+<details>
+<summary><b>🔒 Data, backup and offline</b></summary>
+<br>
+
+- Works without internet and installs to the home screen
+- Optional Google sign-in saves records to the broker's own Sheet and photos to their Drive
+- Asks which copy to keep if the Sheet changed elsewhere
+- Backup file with photos, and restore
+- Customer and flat lists as CSV for Excel or Sheets
+- Delete everything, or try with sample data
+
+</details>
+
+<details>
+<summary><b>🖼️ Sample picture sent to a customer</b></summary>
+<br>
 
 <img src="docs/screenshots/flat-picture.jpg" width="320" alt="Picture generated on the phone for a flat, with photos, price and broker signature">
 
 *The picture is drawn on the phone with the Canvas API, so the details travel with the photos.*
 
-## Architecture
+</details>
+
+## Why Google Sheets and Drive, not Supabase
+I first planned on Supabase (Postgres, row-level security, Google sign-in). I changed the design before putting any real data in it.
+
+**The deciding factor was custody of data.** A broker's records are other people's names, phone numbers and budgets. Holding them for many brokers would make me responsible for securing them, handling deletion requests, responding to breaches and paying for backups. For a free tool run by one person, the safest database is the one I do not have.
+
+<details>
+<summary><b>Comparison, trade-offs and when I would switch</b></summary>
+<br>
+
+| | Supabase | Broker's own Sheet and Drive |
+|---|---|---|
+| Who holds customer data | Me | The broker |
+| Running cost | Free plan, then paid | Uses the broker's Google storage |
+| Free plan behaviour | [Pauses after a week idle, no backups](https://supabase.com/pricing) | No database to pause. Google keeps Sheet version history |
+| If the app shuts down | Data must be exported to the broker | The broker already has it, in a readable Sheet |
+| Queries | SQL, indexes, joins | None. Everything is loaded and filtered on the phone |
+| Several users on one account | Built in with row-level security | Not supported |
+| Concurrent edits | Transactions, row-level updates | Detected, then the broker picks a version |
+| Schema changes | Migrations | Old records must stay readable by new code |
+
+**Why this fits here:** one broker has hundreds of records, not millions, so filtering in the browser is instant. No query crosses brokers, so a shared database would buy little.
+
+**What I gave up:** no team accounts or shared inventory, no server-side search, no background jobs such as reminders, and limited insight into how the app is used.
+
+**When I would move to a database:** teams sharing one inventory, brokers co-broking inside the app, server-sent reminders, or data too large to load at once.
+
+A smaller decision followed: sign-in could have stayed on Supabase Auth, but that would keep a user table with a second vendor. A Worker of about 160 lines does the same job and stores nothing.
+
+</details>
+
+## How it is built
+**Records and photos go straight from the phone to Google.** The only server code is a small sign-in Worker that stores nothing.
+
+<details>
+<summary><b>Architecture</b></summary>
+<br>
 
 ```mermaid
 flowchart LR
@@ -72,33 +194,12 @@ flowchart LR
   Sync --> Drive
 ```
 
-The important property: **records and photos go straight from the phone to Google.** The Worker sees the broker's email and Google's tokens during sign-in, and never sees a lead or a flat.
+</details>
 
-## Why Google Sheets and Drive, not Supabase
-I first planned on Supabase (Postgres, row-level security, Google sign-in). I changed the design before putting any real data in it.
+<details>
+<summary><b>Sign-in and security</b></summary>
+<br>
 
-**The deciding factor was custody of data.** A broker's records are other people's names, phone numbers and budgets. Holding them for many brokers would make me responsible for securing them, handling deletion requests, responding to breaches and paying for backups. For a free tool run by one person, the safest database is the one I do not have.
-
-| | Supabase | Broker's own Sheet and Drive |
-|---|---|---|
-| Who holds customer data | Me | The broker |
-| Running cost | Free plan, then paid | Uses the broker's Google storage |
-| Free plan behaviour | [Pauses after a week idle, no backups](https://supabase.com/pricing) | No database to pause. Google keeps Sheet version history |
-| If the app shuts down | Data must be exported to the broker | The broker already has it, in a readable Sheet |
-| Queries | SQL, indexes, joins | None. Everything is loaded and filtered on the phone |
-| Several users on one account | Built in with row-level security | Not supported |
-| Concurrent edits | Transactions, row-level updates | Detected, then the broker picks a version |
-| Schema changes | Migrations | Old records must stay readable by new code |
-
-**Why this fits here:** one broker has hundreds of records, not millions, so filtering in the browser is instant. No query crosses brokers, so a shared database would buy little.
-
-**What I gave up:** no team accounts or shared inventory, no server-side search, no background jobs such as reminders, and limited insight into how the app is used.
-
-**When I would move to a database:** teams sharing one inventory, brokers co-broking inside the app, server-sent reminders, or data too large to load at once.
-
-A smaller decision followed: sign-in could have stayed on Supabase Auth, but that would keep a user table with a second vendor. A Worker of about 160 lines does the same job and stores nothing.
-
-## How sign-in works
 A browser-only Google sign-in gives access for about an hour. Brokers should not sign in daily, so a Worker runs the OAuth code flow with PKCE and keeps the long-lived refresh token **encrypted in a cookie** instead of in a database.
 
 ```mermaid
@@ -132,7 +233,12 @@ sequenceDiagram
 
 The sign-in lasts 30 days and renews each time the app is used.
 
-## How sync works
+</details>
+
+<details>
+<summary><b>Sync and conflicts</b></summary>
+<br>
+
 The app is **local-first**: every change is saved on the phone at once, then sent to Google.
 
 ```mermaid
@@ -153,7 +259,11 @@ flowchart TD
 - **Each row has readable columns and one JSON column.** The broker can read the Sheet; the app restores from the JSON without losing fields.
 - **Sign-out removes data from the phone** only after everything is confirmed to be in Drive.
 
-## Data model
+</details>
+
+<details>
+<summary><b>Data model</b></summary>
+<br>
 
 ```mermaid
 erDiagram
@@ -181,7 +291,12 @@ erDiagram
 
 Matches are never stored. They are computed from the current records, so they cannot go stale.
 
-## Matching rules
+</details>
+
+<details>
+<summary><b>Matching rules</b></summary>
+<br>
+
 A pure function, [`matchOne`](src/domain/matching.ts), is used by both directions.
 
 ```mermaid
@@ -201,14 +316,24 @@ flowchart TD
 
 A flat the customer rejected stays excluded, unless the reason was price and the price has since dropped.
 
-## Engineering notes
+</details>
+
+<details>
+<summary><b>Engineering notes and tests</b></summary>
+<br>
+
 - **Private fields cannot leak by accident.** Messages and pictures are built from an allow-list of public fields, and tests check that owner details never appear.
 - **Phone limits shape the design.** Chrome accepts [10 files per share](https://chromium.googlesource.com/chromium/src/+/main/chrome/browser/webshare/share_service_impl.cc), so photos are split into parts that keep each flat together. Photos are resized to 1280px before storage.
 - **Offline:** a small Vite plugin writes the service worker with the list of built files.
 - **Indian formats:** prices in lakh and crore, 10-digit mobile normalisation, and reading pasted listings such as `2bhk NIBM 80L`.
 - **Tests:** 65 unit tests cover matching, parsing, search, Sheet round trips and the sign-in server. A failing test stops the deploy.
 
-## Scaling and limits
+</details>
+
+<details>
+<summary><b>Scaling and limits</b></summary>
+<br>
+
 - The Sheets API allows [300 writes a minute per project and 60 per user](https://developers.google.com/sheets/api/limits). Debouncing suits a small group; many active brokers would need a higher quota or fewer writes.
 - Every save rewrites the whole Sheet, which is simple and safe but grows with the data.
 - Checking the stamp and writing are two steps, so two devices saving at the same instant could overwrite each other.
@@ -216,7 +341,12 @@ A flat the customer rejected stays excluded, unless the reason was price and the
 - One person per account. No reminders, and no Indian-language interface yet.
 - Early test version, not independently reviewed for security or legal compliance.
 
-## Run it
+</details>
+
+<details>
+<summary><b>Run, deploy and folder layout</b></summary>
+<br>
+
 Needs Node 22 or later.
 
 ```bash
@@ -228,16 +358,20 @@ npm run build
 
 Without Google settings the app works on the device only. To turn on sign-in, follow [SETUP-google.md](SETUP-google.md). Secrets go in `.dev.vars` (never committed) and in Cloudflare.
 
-## Deploy
+**Deploy**
+
 Cloudflare Workers Builds deploys every push to `main`.
 
 - Build command: `npm run build` (runs the tests first)
 - Deploy command: `npx wrangler deploy`
 
-## Layout
+**Layout**
+
 | Folder | Contents |
 |---|---|
 | `src/domain` | Matching, search, status, message and Sheet layout rules, with tests |
 | `src/data` | Device storage, backups, picture drawing and Google sync |
 | `src/screens`, `src/components` | The interface (React, Tailwind, shadcn/ui) |
 | `worker` | Sign-in routes on Cloudflare |
+
+</details>
