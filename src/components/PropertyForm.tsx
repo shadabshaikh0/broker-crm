@@ -7,9 +7,11 @@ import { Textarea } from '@/components/ui/textarea'
 import { compressPhoto, deletePhoto, putPhoto } from '@/data/photos'
 import { newId, saveProperty, useDb } from '@/data/store'
 import { formatInr } from '@/domain/format'
-import { parseListing } from '@/domain/parseListing'
+import { ownerForm, parseOwnerReply } from '@/domain/forms'
 import type { Furnishing, Property, PropertyStatus, Transaction } from '@/domain/types'
+import { normalizePhone, signature } from '@/domain/whatsapp'
 import { Chips, Field } from './common'
+import { PasteForm } from './PasteForm'
 import { Photo } from './Photo'
 
 export const statusLabel: Record<PropertyStatus, string> = {
@@ -45,7 +47,8 @@ function Thumb({ onRemove, children }: { onRemove: () => void; children: ReactNo
 }
 
 export function PropertyForm({ property: p, onSaved }: { property?: Property; onSaved: (id: string) => void }) {
-  const areas = useDb().settings.localities
+  const { settings, properties } = useDb()
+  const areas = settings.localities
   const [name, setName] = useState(p?.name ?? '')
   const [transaction, setTransaction] = useState<Transaction>(p?.transaction ?? 'buy')
   const [locality, setLocality] = useState(p?.locality ?? '')
@@ -65,8 +68,6 @@ export function PropertyForm({ property: p, onSaved }: { property?: Property; on
   const [internalNotes, setInternalNotes] = useState(p?.internalNotes ?? '')
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [deposit, setDeposit] = useState(String(p?.deposit ?? ''))
-  const [message, setMessage] = useState('')
-  const [filled, setFilled] = useState('')
   const [showMore, setShowMore] = useState(!!p)
   /** Every photo, saved or new, in the order shown. The first is the main one. */
   const [order, setOrder] = useState(p?.photoIds ?? [])
@@ -75,8 +76,8 @@ export function PropertyForm({ property: p, onSaved }: { property?: Property; on
   const [busy, setBusy] = useState(false)
 
   /** Replaces the form's details with what the message says. The broker checks before saving. */
-  function fill() {
-    const r = parseListing(message, areas)
+  function fill(message: string) {
+    const r = parseOwnerReply(message, areas)
     const t = r.transaction ?? 'buy'
     setName(r.name ?? '')
     setTransaction(t)
@@ -96,7 +97,7 @@ export function PropertyForm({ property: p, onSaved }: { property?: Property; on
     setErrors({})
     setShowMore(true)
     const missing = [!r.name && 'society name', !r.locality && 'locality', !r.bhk && 'BHK', !r.price && 'price'].filter(Boolean)
-    setFilled(missing.length ? `Please add: ${missing.join(', ')}.` : 'Form filled. Check it, then save.')
+    return missing.length ? `Please add: ${missing.join(', ')}.` : 'Form filled. Check it, then save.'
   }
 
   async function addPhotos(e: ChangeEvent<HTMLInputElement>) {
@@ -117,6 +118,8 @@ export function PropertyForm({ property: p, onSaved }: { property?: Property; on
     setBusy(false)
   }
 
+  const digits = normalizePhone(ownerPhone)
+  const sameOwner = properties.filter((x) => x.id !== p?.id && digits && normalizePhone(x.ownerPhone ?? '') === digits)
   const rupees = Math.round(Number(price) * (transaction === 'buy' ? 100_000 : 1))
 
   async function submit(e: FormEvent) {
@@ -168,16 +171,7 @@ export function PropertyForm({ property: p, onSaved }: { property?: Property; on
 
   return (
     <form onSubmit={submit} className="space-y-4" noValidate>
-      {!p && (
-        <div className="space-y-2 rounded-[22px] bg-secondary p-4">
-          <Field label="Got it on WhatsApp? Paste the message">
-            <Textarea className="min-h-24" value={message} onChange={(e) => setMessage(e.target.value)}
-              placeholder="2bhk NIBM 82L parking ready" />
-          </Field>
-          <Button type="button" className="h-11 w-full" disabled={!message.trim()} onClick={fill}>Fill the form</Button>
-          {filled && <p role="status" className="text-sm font-semibold">{filled}</p>}
-        </div>
-      )}
+      {!p && <PasteForm who="owner" blank={ownerForm(signature(settings))} onFill={fill} />}
       <Field label="Society or listing label" error={errors.name}>
         <Input value={name} onChange={(e) => setName(e.target.value)} />
       </Field>
@@ -258,6 +252,11 @@ export function PropertyForm({ property: p, onSaved }: { property?: Property; on
         <p className="border-t pt-3 text-sm font-medium">Private: never shared with customers</p>
         <Field label="Owner name"><Input value={ownerName} onChange={(e) => setOwnerName(e.target.value)} /></Field>
         <Field label="Owner phone"><Input type="tel" value={ownerPhone} onChange={(e) => setOwnerPhone(e.target.value)} /></Field>
+        {sameOwner.length > 0 && (
+          <p role="status" className="text-sm font-semibold text-[#7a4f00]">
+            You already have {sameOwner.map((x) => x.name).join(', ')} from this number.
+          </p>
+        )}
         <Field label="Brokerage"><Input value={brokerage} onChange={(e) => setBrokerage(e.target.value)} /></Field>
         <Field label="Internal notes"><Textarea value={internalNotes} onChange={(e) => setInternalNotes(e.target.value)} /></Field>
       </details>

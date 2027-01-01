@@ -20,9 +20,9 @@ export interface ParsedListing {
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
-const AMOUNT = String.raw`(?:₹|rs\.?|inr)?\s*(\d[\d,]*(?:\.\d+)?)\s*(crores?|cr|lakhs?|lacs?|lac|l|k|thousand)?(?![a-z\d])`
+export const AMOUNT = String.raw`(?:₹|rs\.?|inr)?\s*(\d[\d,]*(?:\.\d+)?)\s*(crores?|cr|lakhs?|lacs?|lac|l|k|thousand)?(?![a-z\d])`
 
-function rupees(digits: string, unit = ''): number {
+export function rupees(digits: string, unit = ''): number {
   const n = Number(digits.replace(/,/g, ''))
   const u = unit.toLowerCase()
   const factor = u.startsWith('c') ? 1_00_00_000 : u.startsWith('l') ? 1_00_000 : u === 'k' || u === 'thousand' ? 1000 : 1
