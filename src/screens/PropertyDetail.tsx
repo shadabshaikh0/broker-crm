@@ -1,4 +1,4 @@
-import { Check } from 'lucide-react'
+import { Check, Send } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { ActionRow, ContactButtons } from '@/components/Actions'
@@ -7,20 +7,24 @@ import { Photo } from '@/components/Photo'
 import { VisitPanel } from '@/components/VisitPanel'
 import { VisitButton } from '@/components/VisitButton'
 import { PropertyForm } from '@/components/PropertyForm'
+import { SharePanel } from '@/components/SharePanel'
 import { StatusBand } from '@/components/StatusCard'
 import { Button } from '@/components/ui/button'
 import { touchProperty, useDb } from '@/data/store'
 import { formatPrice } from '@/domain/format'
 import { matchesForProperty, type MatchKind } from '@/domain/matching'
 import { isUnchecked, propertyStatus } from '@/domain/status'
+import type { Property } from '@/domain/types'
 import { formatDue } from '@/lib/dates'
 
 const groups: [MatchKind, string][] = [['exact', 'Exact matches'], ['near', 'Near matches'], ['verify', 'Needs verification']]
 
 export function PropertyDetail() {
   const { id } = useParams()
-  const { properties, leads, followUps, settings } = useDb()
+  const { properties, leads, followUps, logs, settings } = useDb()
   const [visitFor, setVisitFor] = useState('')
+  // The list is held in state so the pictures are not redrawn on every change.
+  const [share, setShare] = useState<{ leadId: string; list: Property[] }>()
   const property = properties.find((p) => p.id === id)
   const [params] = useSearchParams()
   const [editing, setEditing] = useState(params.has('edit'))
@@ -73,6 +77,15 @@ export function PropertyDetail() {
                     Last contact: {lead.lastContactAt ? formatDue(lead.lastContactAt) : 'not yet'}
                   </span>
                 </Link>
+                {kind !== 'verify' && (() => {
+                  const sent = logs.find((l) => l.outcome === 'sent' && l.leadId === lead.id && l.propertyIds.includes(property.id))
+                  return (
+                    <Button variant={sent ? 'outline' : 'default'} className="h-10 w-full font-bold"
+                      onClick={() => setShare({ leadId: lead.id, list: [property] })}>
+                      <Send aria-hidden /> {sent ? `Sent ${formatDue(sent.at)}. Send again` : 'Send this flat'}
+                    </Button>
+                  )
+                })()}
                 <VisitButton followUps={followUps} leadId={lead.id} propertyId={property.id} onBook={() => setVisitFor(lead.id)} />
               </Row>
             ))}
@@ -84,6 +97,11 @@ export function PropertyDetail() {
           <VisitPanel key={l.id} lead={l} property={property} onDone={() => setVisitFor('')} />
         ))}
       </Panel>
+      {leads.filter((l) => l.id === share?.leadId).map((l) => (
+        <Panel key={l.id} compact open onClose={() => setShare(undefined)} title={`Message to ${l.name}`} description="Edit the draft before opening WhatsApp.">
+          <SharePanel lead={l} properties={share!.list} onDone={() => setShare(undefined)} />
+        </Panel>
+      ))}
       <Panel open={editing} onClose={() => setEditing(false)} title="Edit property">
         <PropertyForm property={property} onSaved={() => setEditing(false)} />
       </Panel>

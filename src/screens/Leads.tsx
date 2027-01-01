@@ -60,7 +60,7 @@ export function Leads() {
           onChange={(v) => set({ archived: v.length > 0 })} />
       </SearchBar>
       {!shown.length && <Empty>{active.length || f.query ? 'No leads match. Try removing a filter.' : 'No leads here.'}</Empty>}
-      <Grouped groups={leadGroups} items={shown} groupOf={(l) => leadStatus(l, followUps).group} className="lg:grid-cols-2">
+      <Grouped groups={leadGroups} items={shown} groupOf={(l) => leadStatus(l, followUps).group}>
         {(l) => {
           const r = l.requirement
           const count = matchesForLead(l, properties, settings).length
@@ -68,7 +68,7 @@ export function Leads() {
             <Link key={l.id} to={`/leads/${l.id}`} className="press block">
               <StatusCard status={leadStatus(l, followUps)}>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-base font-bold">{l.name}</p>
+                  <p className="line-clamp-2 text-base font-bold">{l.name}</p>
                   <p className="text-sm">
                     {r.transaction === 'buy' ? 'Buy' : 'Rent'} {r.bhks.join('/')} BHK · up to {formatInr(r.maxBudget)}
                   </p>

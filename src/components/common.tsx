@@ -39,7 +39,7 @@ export function Panel(props: {
           props.compact && 'max-sm:top-auto! max-sm:h-auto! max-sm:max-h-[92dvh] max-sm:rounded-t-[28px]',
         )}
       >
-        <SheetHeader>
+        <SheetHeader className="pr-14">
           <SheetTitle className="text-lg font-bold">{props.title}</SheetTitle>
           <SheetDescription className={props.description ? '' : 'sr-only'}>
             {props.description ?? props.title}
