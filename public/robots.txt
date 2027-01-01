@@ -1,0 +1,4 @@
+User-agent: *
+Disallow: /api/
+
+Sitemap: https://broker-crm.sshadabshaikh7703.workers.dev/sitemap.xml

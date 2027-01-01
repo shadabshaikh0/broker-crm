@@ -46,7 +46,7 @@ export async function saveBackup(db: Db) {
     const blob = await getPhoto(id)
     if (blob) photos[id] = await asDataUrl(blob)
   }
-  download(`broker-crm-backup-${today()}.json`, JSON.stringify({ db, photos }), 'application/json')
+  download(`brokernote-backup-${today()}.json`, JSON.stringify({ db, photos }), 'application/json')
 }
 
 /** Returns the data in a backup file, after storing its photos. Throws if the file is not a backup. */

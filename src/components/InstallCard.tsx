@@ -35,7 +35,7 @@ export function InstallCard() {
 
   return (
     <Row className="gap-3">
-      <p className="text-base font-bold">Put Broker CRM on your home screen</p>
+      <p className="text-base font-bold">Put BrokerNote on your home screen</p>
       <p className="text-sm text-muted-foreground">
         {offer
           ? 'Opens like any other app, even without internet.'

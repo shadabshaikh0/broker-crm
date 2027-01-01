@@ -56,7 +56,7 @@ function Shell() {
   return (
     <div className="min-h-dvh md:pl-56">
       <nav className="tab-bar fixed inset-x-0 bottom-0 z-40 flex border-t bg-card pb-[env(safe-area-inset-bottom)] md:inset-y-0 md:right-auto md:w-56 md:flex-col md:gap-1 md:border-t-0 md:border-r md:p-3">
-        <p className="hidden px-3 py-2 text-lg font-bold text-primary md:block">Broker CRM</p>
+        <p className="hidden px-3 py-2 text-lg font-bold text-primary md:block">BrokerNote</p>
         {nav.map(([to, label, Icon]) => (
           <NavLink key={to} to={to} end={to === '/'} onClick={(e) => open(e, to)}
             className={({ isActive }) =>

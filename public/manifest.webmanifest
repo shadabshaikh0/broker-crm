@@ -1,7 +1,7 @@
 {
-  "name": "Broker CRM",
-  "short_name": "Broker CRM",
-  "description": "Your customers and flats, in one place.",
+  "name": "BrokerNote",
+  "short_name": "BrokerNote",
+  "description": "Free CRM for real estate brokers: customers, flats, follow-ups and WhatsApp sharing.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#f3f6f4",
