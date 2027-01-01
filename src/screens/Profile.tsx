@@ -2,6 +2,7 @@ import { ChevronRight, Settings as SettingsIcon } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Field, Page, Row } from '@/components/common'
 import { Section } from '@/components/Section'
+import { VideoLink } from '@/components/VideoLink'
 import { DisconnectGoogle, SyncPanel } from '@/components/SyncPanel'
 import { Input } from '@/components/ui/input'
 import { useSync } from '@/data/google/sync'
@@ -45,6 +46,7 @@ export function Profile() {
         </Section>
 
       </div>
+      <VideoLink className="mt-3" />
       <DisconnectGoogle />
       <p className="mt-4 text-center">
         <a href="/privacy.html" className="inline-flex min-h-11 items-center text-sm text-muted-foreground underline">Privacy policy</a>
