@@ -22,6 +22,17 @@ export const propertyGroups: [PropertyGroup, string][] = [
   ['check', 'Check with owner'], ['available', 'Available'], ['hold', 'On hold'], ['off', 'Sold, rented or not active'],
 ]
 
+export type FollowUpGroup = 'late' | 'today' | 'later'
+export const followUpGroups: [FollowUpGroup, string][] = [['late', 'Overdue'], ['today', 'Today'], ['later', 'Coming up']]
+
+export function followUpStatus(f: FollowUp): Status<FollowUpGroup> {
+  const what = f.type === 'call' ? 'Call' : 'Site visit'
+  const detail = formatDue(f.due)
+  if (new Date(f.due) < new Date()) return { tone: 'red', label: `${what} overdue`, detail, group: 'late' }
+  if (dayDiff(f.due) === 0) return { tone: 'amber', label: `${what} today`, detail, group: 'today' }
+  return { tone: 'blue', label: `${what} planned`, detail, group: 'later' }
+}
+
 export function leadStatus(lead: Lead, followUps: FollowUp[]): Status<LeadGroup> {
   const off = (label: string, tone: Tone = 'grey') => ({ tone, label, group: 'off' as const })
   if (lead.archived) return off('Archived')
@@ -31,11 +42,8 @@ export function leadStatus(lead: Lead, followUps: FollowUp[]): Status<LeadGroup>
 
   const next = followUps.filter((f) => f.leadId === lead.id && !f.done).sort((a, b) => a.due.localeCompare(b.due))[0]
   if (!next) return { tone: 'amber', label: 'Plan a follow-up', detail: 'Nothing planned', group: 'action' }
-  const what = next.type === 'call' ? 'Call' : 'Site visit'
-  const detail = formatDue(next.due)
-  if (new Date(next.due) < new Date()) return { tone: 'red', label: `${what} overdue`, detail, group: 'action' }
-  if (dayDiff(next.due) === 0) return { tone: 'amber', label: `${what} today`, detail, group: 'action' }
-  return { tone: 'blue', label: `${what} planned`, detail, group: 'planned' }
+  const { group, ...status } = followUpStatus(next)
+  return { ...status, group: group === 'later' ? 'planned' : 'action' }
 }
 
 export const isUnchecked = (p: Property) =>

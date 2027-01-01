@@ -5,7 +5,7 @@ import { normalizePhone } from '@/domain/whatsapp'
 
 /** The things a broker does most, as equal large buttons in one row. */
 export function ActionRow({ children }: { children: ReactNode }) {
-  return <div className="grid auto-cols-fr grid-flow-col gap-2 *:h-16 *:flex-col *:gap-1 *:rounded-2xl *:text-[13px] *:font-bold">{children}</div>
+  return <div className="grid auto-cols-fr grid-flow-col gap-2 *:h-auto *:min-h-16 *:min-w-0 *:px-1 *:text-center *:leading-tight *:whitespace-normal *:flex-col *:gap-1 *:rounded-2xl *:text-[13px] *:font-bold">{children}</div>
 }
 
 /** Call and WhatsApp buttons for a number. Nothing for a number that cannot be dialled. */

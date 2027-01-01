@@ -75,6 +75,17 @@
 }
 
 @layer base {
+  /* Nothing smaller than a fingertip. */
+  [data-slot='button'],
+  [data-slot='sheet-close'] {
+    min-height: 2.75rem;
+    }
+  [data-slot='sheet-close'] {
+    min-width: 2.75rem;
+    }
+  body {
+    overflow-wrap: anywhere;
+    }
   * {
     @apply border-border outline-ring/50;
     }

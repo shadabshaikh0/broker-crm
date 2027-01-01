@@ -57,7 +57,7 @@ export function Properties() {
           onChange={(only) => set({ only })} />
       </SearchBar>
       {!shown.length && <Empty>{active.length || f.query ? 'No properties match. Try removing a filter.' : 'No properties here.'}</Empty>}
-      <Grouped groups={propertyGroups} items={shown} groupOf={(p) => propertyStatus(p).group} className="sm:grid-cols-2 xl:grid-cols-3">
+      <Grouped groups={propertyGroups} items={shown} groupOf={(p) => propertyStatus(p).group}>
         {(p) => (
           <Link key={p.id} to={`/properties/${p.id}`} className="press block">
             <StatusCard status={propertyStatus(p)}>
@@ -65,7 +65,7 @@ export function Properties() {
                 ? <Photo id={p.photoIds[0]} alt="" className="size-20 shrink-0 rounded-2xl" />
                 : <span className="grid size-20 shrink-0 place-items-center rounded-2xl bg-muted text-muted-foreground"><Building2 className="size-6" aria-hidden /></span>}
               <div className="min-w-0 flex-1">
-                <p className="truncate text-base font-bold">{p.name}</p>
+                <p className="line-clamp-2 text-base font-bold">{p.name}</p>
                 <p className="truncate text-sm text-muted-foreground">{p.bhk} BHK · {p.locality}</p>
                 <p className="mt-1 text-lg font-bold">{formatPrice(p)}</p>
                 <p className="text-[13px] text-muted-foreground">For {p.transaction === 'buy' ? 'sale' : 'rent'}</p>

@@ -16,10 +16,10 @@ const tones: Record<Tone, [string, LucideIcon]> = {
 export function StatusBand({ status, className }: { status: Status<string>; className?: string }) {
   const [colour, Icon] = tones[status.tone]
   return (
-    <div className={cn('flex min-h-9 items-center gap-2 px-4 py-1.5 text-[13px]', colour, className)}>
+    <div className={cn('flex min-h-9 flex-wrap items-center gap-x-2 px-4 py-1.5 text-[13px]', colour, className)}>
       <Icon className="size-4 shrink-0" aria-hidden />
       <span className="font-bold whitespace-nowrap">{status.label}</span>
-      {status.detail && <span className="ml-auto truncate">{status.detail}</span>}
+      {status.detail && <span className="ml-auto">{status.detail}</span>}
     </div>
   )
 }
@@ -39,7 +39,6 @@ export function Grouped<T, G extends string>(props: {
   groups: [G, string][]
   items: T[]
   groupOf: (item: T) => G
-  className: string
   children: (item: T) => ReactNode
 }) {
   return props.groups.map(([key, title]) => {
@@ -48,7 +47,7 @@ export function Grouped<T, G extends string>(props: {
     return (
       <section key={key} className="space-y-2">
         <h2 className="text-base font-bold">{title} <span className="text-muted-foreground">({items.length})</span></h2>
-        <div className={cn('stagger-grid grid gap-3 *:min-w-0', props.className)}>{items.map(props.children)}</div>
+        <div className={'stagger-grid grid grid-cols-[repeat(auto-fill,minmax(min(100%,19rem),1fr))] gap-3 *:min-w-0'}>{items.map(props.children)}</div>
       </section>
     )
   })

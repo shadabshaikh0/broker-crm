@@ -68,7 +68,8 @@ export function PropertyForm({ property: p, onSaved }: { property?: Property; on
   const [message, setMessage] = useState('')
   const [filled, setFilled] = useState('')
   const [showMore, setShowMore] = useState(!!p)
-  const [kept, setKept] = useState(p?.photoIds ?? [])
+  /** Every photo, saved or new, in the order shown. The first is the main one. */
+  const [order, setOrder] = useState(p?.photoIds ?? [])
   const [added, setAdded] = useState<{ id: string; blob: Blob; url: string }[]>([])
   const [photoError, setPhotoError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -106,7 +107,9 @@ export function PropertyForm({ property: p, onSaved }: { property?: Property; on
     for (const file of files) {
       try {
         const blob = await compressPhoto(file)
-        setAdded((list) => [...list, { id: newId(), blob, url: URL.createObjectURL(blob) }])
+        const id = newId()
+        setAdded((list) => [...list, { id, blob, url: URL.createObjectURL(blob) }])
+        setOrder((list) => [...list, id])
       } catch {
         setPhotoError(`Could not read ${file.name}. Try a JPG or PNG photo.`)
       }
@@ -127,13 +130,13 @@ export function PropertyForm({ property: p, onSaved }: { property?: Property; on
     if (Object.keys(next).length) return
     setBusy(true)
     try {
-      await Promise.all(added.map((a) => putPhoto(a.id, a.blob)))
+      await Promise.all(added.filter((a) => order.includes(a.id)).map((a) => putPhoto(a.id, a.blob)))
     } catch {
       setPhotoError('Could not store the photos on this device. Remove them to save the property.')
       setBusy(false)
       return
     }
-    for (const id of p?.photoIds ?? []) if (!kept.includes(id)) void deletePhoto(id).catch(() => {})
+    for (const id of p?.photoIds ?? []) if (!order.includes(id)) void deletePhoto(id).catch(() => {})
     onSaved(
       saveProperty({
         ...p,
@@ -157,7 +160,7 @@ export function PropertyForm({ property: p, onSaved }: { property?: Property; on
         brokerage,
         internalNotes,
         deposit: transaction === 'rent' ? num(deposit) : undefined,
-        photoIds: [...kept, ...added.map((a) => a.id)],
+        photoIds: order,
         verifiedAt: p?.verifiedAt ?? new Date().toISOString(),
       }),
     )
@@ -203,22 +206,31 @@ export function PropertyForm({ property: p, onSaved }: { property?: Property; on
       <div className="space-y-2">
         <p className="text-sm font-medium">Photos</p>
         <div className="flex flex-wrap gap-2">
-          {kept.map((id) => (
-            <Thumb key={id} onRemove={() => setKept(kept.filter((x) => x !== id))}>
-              <Photo id={id} alt="Property photo" className="size-20 rounded-2xl" />
-            </Thumb>
-          ))}
-          {added.map((a) => (
-            <Thumb key={a.id} onRemove={() => setAdded(added.filter((x) => x.id !== a.id))}>
-              <img src={a.url} alt="New property photo" className="size-20 rounded-2xl object-cover" />
-            </Thumb>
-          ))}
+          {order.map((id, i) => {
+            const fresh = added.find((a) => a.id === id)
+            return (
+              <Thumb key={id} onRemove={() => setOrder(order.filter((x) => x !== id))}>
+                <button type="button" className="press block" onClick={() => setOrder([id, ...order.filter((x) => x !== id)])}
+                  aria-label={i ? `Make photo ${i + 1} the main one` : 'Main photo'}>
+                  {fresh
+                    ? <img src={fresh.url} alt="" className="size-20 rounded-2xl object-cover" />
+                    : <Photo id={id} alt="" className="size-20 rounded-2xl" />}
+                </button>
+                {i < 3 && (
+                  <span className="pointer-events-none absolute bottom-1 left-1 rounded-full bg-primary px-2 py-0.5 text-[11px] font-bold text-primary-foreground">
+                    {i ? i + 1 : 'Main'}
+                  </span>
+                )}
+              </Thumb>
+            )
+          })}
           <label className="press flex size-20 cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl border-2 border-dashed border-input bg-card text-xs font-semibold text-primary focus-within:border-primary">
             <ImagePlus className="size-6" aria-hidden />
             Add
             <input type="file" accept="image/*" multiple className="sr-only" onChange={addPhotos} />
           </label>
         </div>
+        {order.length > 1 && <p className="text-[13px] text-muted-foreground">Tap a photo to make it the main one. The first 3 go on the WhatsApp picture.</p>}
         {photoError && <p role="alert" className="text-sm text-destructive">{photoError}</p>}
       </div>
 
