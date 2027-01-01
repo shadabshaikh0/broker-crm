@@ -13,6 +13,7 @@ import { VisitPanel } from '@/components/VisitPanel'
 import { StatusBand } from '@/components/StatusCard'
 import { SharePanel } from '@/components/SharePanel'
 import { Button } from '@/components/ui/button'
+import { offerUndo } from '@/components/Undo'
 import { NativeSelect } from '@/components/ui/native-select'
 import { touchLead, useDb } from '@/data/store'
 import { formatInr, formatPrice } from '@/domain/format'
@@ -103,11 +104,11 @@ export function LeadDetail() {
                     <span className="text-base font-bold">{p.name}</span>
                     <span className="shrink-0 text-lg font-bold">{formatPrice(p)}</span>
                   </span>
-                  <span className="block text-[13px] text-muted-foreground">
+                  <span className="block text-sm text-muted-foreground">
                     {p.locality} · {p.bhk} BHK{p.carpet ? ` · ${p.carpet} sq. ft.` : ''}
                   </span>
                   <KindBadge kind={kind} />
-                  <span className="block text-[13px] text-muted-foreground">{reasons.join(', ')}</span>
+                  <span className="block text-sm text-muted-foreground">{reasons.join(', ')}</span>
                 </Link>
                 </div>
                 <Reaction lead={lead} property={p} />
@@ -155,10 +156,16 @@ export function LeadDetail() {
         <NativeSelect aria-label="Stage" value={lead.stage} onChange={(e) => touchLead(lead.id, { stage: e.target.value as Stage })}>
           {Object.entries(stageLabel).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </NativeSelect>
-        <Button variant={lead.paused ? 'default' : 'outline'} aria-pressed={lead.paused} onClick={() => touchLead(lead.id, { paused: !lead.paused })}>
+        <Button variant={lead.paused ? 'default' : 'outline'} aria-pressed={lead.paused} onClick={() => {
+          touchLead(lead.id, { paused: !lead.paused })
+          offerUndo(lead.paused ? 'Matching resumed' : 'Lead paused', () => touchLead(lead.id, { paused: lead.paused }))
+        }}>
           {lead.paused ? 'Paused' : 'Pause'}
         </Button>
-        <Button variant="ghost" onClick={() => touchLead(lead.id, { archived: !lead.archived })}>{lead.archived ? 'Restore' : 'Archive'}</Button>
+        <Button variant="ghost" onClick={() => {
+          touchLead(lead.id, { archived: !lead.archived })
+          offerUndo(lead.archived ? 'Lead restored' : 'Lead archived', () => touchLead(lead.id, { archived: lead.archived }))
+        }}>{lead.archived ? 'Restore' : 'Archive'}</Button>
       </div>
 
       <Panel compact open={!!visitFor} onClose={() => setVisitFor('')} title={`Visit for ${lead.name}`}>

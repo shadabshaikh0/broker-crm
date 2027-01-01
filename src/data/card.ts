@@ -2,7 +2,7 @@ import { cardFacts } from '@/domain/whatsapp'
 import type { Property } from '@/domain/types'
 import { getPhoto } from './photos'
 
-// One picture per flat, with its details drawn in, so photo and text cannot be separated.
+// Each flat gets a cover with its details drawn in, then its other photos in full.
 const W = 1080
 const FONT = "'Plus Jakarta Sans Variable', system-ui, sans-serif"
 
@@ -36,21 +36,44 @@ function write(g: CanvasRenderingContext2D, text: string, x: number, y: number, 
   g.fillText(text, x, y)
 }
 
+const MOST_PHOTOS = 10
+const ON_COVER = 3
+
+/** The photos on this device, in the broker's order. One that cannot be read is skipped. */
 async function photosOf(p: Property): Promise<ImageBitmap[]> {
   const found: ImageBitmap[] = []
   for (const id of p.photoIds ?? []) {
-    if (found.length === 3) break
+    if (found.length === MOST_PHOTOS) break
     const blob = await getPhoto(id).catch(() => undefined)
     if (blob) await createImageBitmap(blob).then((i) => found.push(i), () => {})
   }
   return found
 }
 
+/** The circle saying which flat of several a picture belongs to. */
+function badge(g: CanvasRenderingContext2D, number: number, y: number) {
+  g.fillStyle = '#0b5d50'
+  g.beginPath()
+  g.arc(112, y, 52, 0, Math.PI * 2)
+  g.fill()
+  g.textAlign = 'center'
+  write(g, String(number), 112, y + 20, 56, '#ffffff', 700)
+  g.textAlign = 'left'
+}
+
+async function jpeg(canvas: HTMLCanvasElement, name: string): Promise<File> {
+  const blob = await new Promise<Blob>((resolve, reject) =>
+    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Could not make the picture'))), 'image/jpeg', 0.85),
+  )
+  return new File([blob], `${name}.jpg`, { type: 'image/jpeg' })
+}
+
 /** number is the flat's place in a list of several, or 0 when it is sent alone. */
-export async function drawCard(property: Property, number: number, signature: string): Promise<File> {
+export async function drawPictures(property: Property, number: number, signature: string): Promise<File[]> {
   await Promise.all([400, 700].map((w) => document.fonts.load(`${w} 40px 'Plus Jakarta Sans Variable'`, '₹a')))
   const facts = cardFacts(property)
-  const photos = await photosOf(property)
+  const all = await photosOf(property)
+  const photos = all.slice(0, ON_COVER)
   const sign = signature.split('\n').filter(Boolean)
   const top = photos.length ? 848 : number ? 150 : 0
 
@@ -79,15 +102,7 @@ export async function drawCard(property: Property, number: number, signature: st
     cover(g, image, layouts[photos.length][i])
     image.close()
   })
-  if (number) {
-    g.fillStyle = '#0b5d50'
-    g.beginPath()
-    g.arc(112, photos.length ? 112 : 90, 52, 0, Math.PI * 2)
-    g.fill()
-    g.textAlign = 'center'
-    write(g, String(number), 112, photos.length ? 132 : 110, 56, '#ffffff', 700)
-    g.textAlign = 'left'
-  }
+  if (number) badge(g, number, photos.length ? 112 : 90)
 
   write(g, facts.name, 48, top + 84, 66, '#10231f', 700)
   write(g, facts.locality, 48, top + 138, 36, '#52655f')
@@ -110,9 +125,17 @@ export async function drawCard(property: Property, number: number, signature: st
     sign.forEach((line, i) => write(g, line, 48, y + 60 + i * 46, 34, '#ffffff', i ? 400 : 700))
   }
 
-  const blob = await new Promise<Blob>((resolve, reject) =>
-    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Could not make the picture'))), 'image/jpeg', 0.85),
-  )
-  const slug = facts.name.replace(/[^\p{L}\p{N}]+/gu, '-')
-  return new File([blob], `${number ? `${number}-` : ''}${slug}.jpg`, { type: 'image/jpeg' })
+  const slug = `${number ? `${number}-` : ''}${facts.name.replace(/[^\p{L}\p{N}]+/gu, '-')}`
+  const files = [await jpeg(canvas, slug)]
+  for (const [i, image] of all.slice(ON_COVER).entries()) {
+    const page = document.createElement('canvas')
+    page.width = image.width
+    page.height = image.height
+    const c = page.getContext('2d')!
+    c.drawImage(image, 0, 0)
+    image.close()
+    if (number) badge(c, number, 112)
+    files.push(await jpeg(page, `${slug}-${ON_COVER + i + 1}`))
+  }
+  return files
 }

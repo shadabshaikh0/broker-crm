@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { priceDropAfter } from '@/domain/matching'
+import { clearDrafts } from '@/lib/draft'
 import type { CommunicationLog, FollowUp, Lead, Property, Settings } from '@/domain/types'
 import { BROKER_ID, createSeed, LOCALITIES } from './seed'
 
@@ -146,9 +147,13 @@ export function confirmShare(logId: string, sent: boolean) {
 
 export const saveSettings = (settings: Settings) => set({ ...db, settings })
 export const resetDemo = () => set({ ...fresh(), settings: db.settings })
-export const startEmpty = () => set({ ...db, leads: [], properties: [], followUps: [], logs: [] })
+export const startEmpty = () => {
+  clearDrafts()
+  set({ ...db, leads: [], properties: [], followUps: [], logs: [] })
+}
 /** Removes everything, including the broker's own details. */
 export const wipe = () => {
+  clearDrafts()
   db = empty()
   started = false
   try {

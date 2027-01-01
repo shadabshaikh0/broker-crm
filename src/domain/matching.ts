@@ -139,3 +139,16 @@ export function toTell(property: Property, leads: Lead[], logs: CommunicationLog
       !logs.some((l) => l.outcome === 'sent' && l.leadId === m.lead.id && l.propertyIds.includes(property.id) && l.at >= drop.at),
   )
 }
+
+const plain = (name: string) => name.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
+
+/** Flats that look like the one being typed in: same society, size and price. */
+export function sameFlats(
+  flat: Pick<Property, 'name' | 'locality' | 'bhk' | 'price' | 'transaction'> & { id?: string },
+  properties: Property[],
+) {
+  return properties.filter(
+    (p) => p.id !== flat.id && plain(flat.name) !== '' && plain(p.name) === plain(flat.name) &&
+      p.locality === flat.locality && p.bhk === flat.bhk && p.price === flat.price && p.transaction === flat.transaction,
+  )
+}

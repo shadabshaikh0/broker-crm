@@ -6,7 +6,7 @@ export function Section({ title, hint, children }: { title: string; hint: string
     <Row className="gap-3">
       <div>
         <h2 className="text-lg font-bold">{title}</h2>
-        <p className="text-[13px] text-muted-foreground">{hint}</p>
+        <p className="text-sm text-muted-foreground">{hint}</p>
       </div>
       {children}
     </Row>
