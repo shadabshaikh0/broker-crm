@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { BROKER_ID, createSeed, rahulRequirement } from '@/data/seed'
-import { matchesForLead, matchesForProperty, matchOne, priceDropAfter, toTell } from './matching'
+import { matchesForLead, matchesForProperty, matchOne, priceDropAfter, sameFlats, toTell } from './matching'
 import type { Lead, Property } from './types'
 import { brokerMessage, cardFacts, draftMessage, normalizePhone, ownerVisitMessage, signature, visitMessage, whatsappUrl } from './whatsapp'
 
@@ -150,5 +150,15 @@ describe('location and broker messages', () => {
     expect(text).toContain('2 BHK for sale in NIBM')
     expect(text).not.toMatch(/Green Heights|maps\.|OWNERNAME|LANDMARK|INTERNAL/)
     expect(whatsappUrl(undefined, 'hi')).toBe('https://wa.me/?text=hi')
+  })
+})
+
+describe('duplicate flats', () => {
+  it('needs the same society, size and price, however the name is typed', () => {
+    const typed = { name: 'green  heights', locality: 'NIBM', bhk: 2, price: 8_200_000, transaction: 'buy' as const }
+    expect(sameFlats(typed, properties)).toEqual([green])
+    expect(sameFlats({ ...typed, id: green.id }, properties)).toEqual([])
+    expect(sameFlats({ ...typed, price: 8_300_000 }, properties)).toEqual([])
+    expect(sameFlats({ ...typed, name: ' ' }, properties)).toEqual([])
   })
 })

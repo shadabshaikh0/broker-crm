@@ -61,7 +61,7 @@
     --secondary: #e4efeb;
     --secondary-foreground: #10231f;
     --muted: #e9f0ed;
-    --muted-foreground: #52655f;
+    --muted-foreground: #3f534d;
     --accent: #e4efeb;
     --accent-foreground: #10231f;
     --destructive: #b42318;
@@ -130,6 +130,20 @@ a > [data-slot=card]:active { transform: scale(.98); }
 .stagger > :nth-child(4), .stagger-grid > :nth-child(3) { animation-delay: .12s; }
 .stagger > :nth-child(5), .stagger-grid > :nth-child(4) { animation-delay: .18s; }
 .stagger > :nth-child(n+6), .stagger-grid > :nth-child(n+5) { animation-delay: .24s; }
+
+/* Switching tabs: the page slides while the bars stay put. */
+html[data-slide] main { view-transition-name: page; }
+html[data-slide] .tab-bar { view-transition-name: tab-bar; }
+::view-transition-group(tab-bar) { z-index: 1; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .2s; }
+::view-transition-group(page) { animation: none; }
+::view-transition-old(page) { animation: out .14s ease-in both; }
+::view-transition-new(page) { animation: in .3s var(--ease-out-soft) .06s both; }
+html[data-slide] { --from: 28px; --to: -28px; }
+html[data-slide=back] { --from: -28px; --to: 28px; }
+@keyframes out { to { opacity: 0; transform: translateX(var(--to)); } }
+@keyframes in { from { opacity: 0; transform: translateX(var(--from)); } }
+.slid .hero, .slid .stagger > *, .slid .stagger-grid > * { animation: none; }
 
 /* Panels: up from the bottom on phones, in from the right on wider screens. */
 [data-slot=sheet-content][data-state=open] { animation: sheet-up .42s cubic-bezier(.2, .9, .25, 1); }

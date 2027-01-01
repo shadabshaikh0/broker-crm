@@ -8,6 +8,7 @@ import type { FollowUp } from '@/domain/types'
 import { normalizePhone } from '@/domain/whatsapp'
 import { formatDue } from '@/lib/dates'
 import { Panel } from './common'
+import { offerUndo } from './Undo'
 import { FollowUpForm } from './FollowUpForm'
 import { StatusCard } from './StatusCard'
 
@@ -35,7 +36,10 @@ export function FollowUpRow({ f }: { f: FollowUp }) {
           <div className="flex flex-wrap gap-2 *:h-11 *:flex-1 *:font-bold">
             {digits && <Button asChild variant="outline"><a href={`tel:+${digits}`}><Phone aria-hidden /> Call</a></Button>}
             <Button variant="outline" onClick={() => setEditing(true)}><CalendarClock aria-hidden /> Change</Button>
-            <Button onClick={() => saveFollowUp({ ...f, done: true })}><Check aria-hidden /> Done</Button>
+            <Button onClick={() => {
+              saveFollowUp({ ...f, done: true })
+              offerUndo(`Done: ${lead.name}`, () => saveFollowUp(f))
+            }}><Check aria-hidden /> Done</Button>
           </div>
         )}
       </div>

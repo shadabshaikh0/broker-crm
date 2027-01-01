@@ -16,7 +16,7 @@ const tones: Record<Tone, [string, LucideIcon]> = {
 export function StatusBand({ status, className }: { status: Status<string>; className?: string }) {
   const [colour, Icon] = tones[status.tone]
   return (
-    <div className={cn('flex min-h-9 flex-wrap items-center gap-x-2 px-4 py-1.5 text-[13px]', colour, className)}>
+    <div className={cn('flex min-h-7 flex-wrap items-center gap-x-2 px-3 py-1 text-sm', colour, className)}>
       <Icon className="size-4 shrink-0" aria-hidden />
       <span className="font-bold whitespace-nowrap">{status.label}</span>
       {status.detail && <span className="ml-auto">{status.detail}</span>}
@@ -29,7 +29,7 @@ export function StatusCard({ status, children }: { status: Status<string>; child
   return (
     <Row className="h-full gap-0 overflow-hidden p-0">
       <StatusBand status={status} />
-      <div className="flex gap-3 p-4">{children}</div>
+      <div className="flex gap-3 p-3">{children}</div>
     </Row>
   )
 }

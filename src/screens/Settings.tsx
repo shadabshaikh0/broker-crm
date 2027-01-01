@@ -78,7 +78,7 @@ export function Settings() {
             <Button variant="outline" onClick={() => exportLeads(db)}><Download aria-hidden /> Leads list</Button>
             <Button variant="outline" onClick={() => exportProperties(db)}><Download aria-hidden /> Flats list</Button>
           </div>
-          <p className="text-[13px] text-muted-foreground">Lists open in Excel or Google Sheets.</p>
+          <p className="text-sm text-muted-foreground">Lists open in Excel or Google Sheets.</p>
           <Button className="h-11 w-full font-bold"
             onClick={() => saveBackup(db).then(() => setDataNote('Backup downloaded.'), () => setDataNote('Could not make the backup.'))}>
             <Download aria-hidden /> Save backup

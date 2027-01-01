@@ -73,7 +73,7 @@ export function Leads() {
                     {r.transaction === 'buy' ? 'Buy' : 'Rent'} {r.bhks.join('/')} BHK · up to {formatInr(r.maxBudget)}
                   </p>
                   <p className="truncate text-sm text-muted-foreground">{r.localities.join(', ')}</p>
-                  <p className="mt-2 text-[13px] text-muted-foreground">
+                  <p className="mt-1 text-sm text-muted-foreground">
                     Stage: {stageLabel[l.stage]} · <span className="font-bold text-primary">{count} matching {count === 1 ? 'flat' : 'flats'}</span>
                   </p>
                 </div>

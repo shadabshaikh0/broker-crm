@@ -1,9 +1,11 @@
+import { GettingStarted } from '@/components/GettingStarted'
 import { InstallCard } from '@/components/InstallCard'
 import { Building2, CalendarCheck, House, Phone, Send, TrendingDown, UserPlus, type LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Page, Row } from '@/components/common'
 import { Button } from '@/components/ui/button'
+import { offerUndo } from '@/components/Undo'
 import { saveFollowUp, touchProperty, useDb } from '@/data/store'
 import { newMatches, recentDrop, toTell } from '@/domain/matching'
 import { formatPrice } from '@/domain/format'
@@ -23,7 +25,7 @@ function Task(props: { icon: LucideIcon; to: string; title: string; detail: stri
         </span>
         <span className="min-w-0">
           <span className="block text-base font-bold">{props.title}</span>
-          <span className={cn('block text-[13px]', props.urgent ? 'text-destructive' : 'text-muted-foreground')}>{props.detail}</span>
+          <span className={cn('block text-sm', props.urgent ? 'text-destructive' : 'text-muted-foreground')}>{props.detail}</span>
         </span>
       </Link>
       <div className="flex gap-2 *:h-11 *:flex-1 *:font-bold">{props.children}</div>
@@ -31,17 +33,11 @@ function Task(props: { icon: LucideIcon; to: string; title: string; detail: stri
   )
 }
 
-function AddTile({ to, icon: Icon, title, hint }: { to: string; icon: LucideIcon; title: string; hint: string }) {
+function AddButton({ to, icon: Icon, title }: { to: string; icon: LucideIcon; title: string }) {
   return (
-    <Link to={to} className="press block">
-      <Row className="h-full items-center gap-1 text-center">
-        <span className="mb-1 flex size-12 items-center justify-center rounded-full bg-primary text-primary-foreground">
-          <Icon className="size-6" aria-hidden />
-        </span>
-        <span className="text-base font-bold">{title}</span>
-        <span className="text-[13px] text-muted-foreground">{hint}</span>
-      </Row>
-    </Link>
+    <Button asChild variant="outline" className="h-12 min-w-0 flex-1 rounded-2xl bg-card font-bold">
+      <Link to={to}><Icon aria-hidden /> {title}</Link>
+    </Button>
   )
 }
 
@@ -73,18 +69,18 @@ export function Home() {
 
   return (
     <Page title="Today" subtitle={new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}>
-      <div className="stagger-grid grid grid-cols-2 gap-3">
-        <AddTile to="/leads?add=1" icon={UserPlus} title="Add lead" hint="Someone wants a flat" />
-        <AddTile to="/properties?add=1" icon={Building2} title="Add property" hint="You got a new flat" />
+      <div className="flex gap-2">
+        <AddButton to="/leads?add=1" icon={UserPlus} title="Add lead" />
+        <AddButton to="/properties?add=1" icon={Building2} title="Add property" />
       </div>
 
-      <InstallCard />
+      {!count && <GettingStarted />}
 
       <h2 className="text-lg font-bold">{count ? `To do (${count})` : 'To do'}</h2>
       {!count && (
         <Row className="items-center py-8 text-center">
           <span className="text-base font-bold">All done for today</span>
-          <span className="text-[13px] text-muted-foreground">Calls, visits and new matches will show up here.</span>
+          <span className="text-sm text-muted-foreground">Calls, visits and new matches will show up here.</span>
         </Row>
       )}
       <div className="stagger-grid grid gap-3 lg:grid-cols-2">
@@ -96,7 +92,10 @@ export function Home() {
               title={visit ? `Site visit with ${lead.name}` : `Call ${lead.name}`}
               detail={[`${late ? 'Late: ' : ''}${formatDue(f.due)}`, properties.find((p) => p.id === f.propertyId)?.name, f.note].filter(Boolean).join(' · ')}>
               <Button asChild><a href={`tel:+${lead.phone}`}>Call</a></Button>
-              <Button variant="outline" onClick={() => saveFollowUp({ ...f, done: true })}>Mark done</Button>
+              <Button variant="outline" onClick={() => {
+                saveFollowUp({ ...f, done: true })
+                offerUndo(`Done: ${visit ? 'visit with' : 'call'} ${lead.name}`, () => saveFollowUp(f))
+              }}>Mark done</Button>
             </Task>
           )
         })}
@@ -112,17 +111,26 @@ export function Home() {
             title={`Price dropped: ${p.name}`}
             detail={`${formatPrice({ ...p, price: p.priceDrop!.from })} to ${formatPrice(p)}. Tell ${tell.map((m) => m.lead.name).join(', ')}.`}>
             <Button asChild><Link to={`/properties/${p.id}`}>Tell them</Link></Button>
-            <Button variant="outline" onClick={() => touchProperty(p.id, { priceDrop: { ...p.priceDrop!, done: true } })}>Skip</Button>
+            <Button variant="outline" onClick={() => {
+              touchProperty(p.id, { priceDrop: { ...p.priceDrop!, done: true } })
+              offerUndo(`Skipped: ${p.name}`, () => touchProperty(p.id, { priceDrop: p.priceDrop }))
+            }}>Skip</Button>
           </Task>
         ))}
         {toCheck.map((p) => (
           <Task key={p.id} to={`/properties/${p.id}`} icon={House}
             title={`Is ${p.name} still available?`} detail="Ask the owner. Not checked for over 2 weeks.">
-            <Button onClick={() => touchProperty(p.id, { verifiedAt: new Date().toISOString() })}>Yes, available</Button>
+            <Button onClick={() => {
+              touchProperty(p.id, { verifiedAt: new Date().toISOString() })
+              offerUndo(`${p.name} marked available`, () => touchProperty(p.id, { verifiedAt: p.verifiedAt }))
+            }}>Yes, available</Button>
             <Button asChild variant="outline"><Link to={`/properties/${p.id}?edit=1`}>No, update</Link></Button>
           </Task>
         ))}
       </div>
+
+      {!!count && <GettingStarted />}
+      <InstallCard />
     </Page>
   )
 }

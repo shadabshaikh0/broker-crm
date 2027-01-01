@@ -31,7 +31,7 @@ export function Welcome() {
         <Button variant={enabled ? 'outline' : 'default'} onClick={startEmpty}>Start without signing in</Button>
         <Button variant="ghost" onClick={resetDemo}>Try with sample data</Button>
       </div>
-      <p className="text-center text-[13px] text-muted-foreground">
+      <p className="text-center text-sm text-muted-foreground">
         Signing in saves your records to your own Google Drive. <a href="/privacy.html" className="underline">Privacy policy</a>
       </p>
     </main>

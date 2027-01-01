@@ -6,11 +6,14 @@ import { NativeSelect } from '@/components/ui/native-select'
 import { Textarea } from '@/components/ui/textarea'
 import { compressPhoto, deletePhoto, putPhoto } from '@/data/photos'
 import { newId, saveProperty, useDb } from '@/data/store'
-import { formatInr } from '@/domain/format'
+import { formatInr, formatPrice } from '@/domain/format'
+import { sameFlats } from '@/domain/matching'
 import { ownerForm, parseOwnerReply } from '@/domain/forms'
 import type { Furnishing, Property, PropertyStatus, Transaction } from '@/domain/types'
 import { mapUrl, normalizePhone, signature } from '@/domain/whatsapp'
-import { Chips, Field } from './common'
+import { clearDraft, hasDraft, useKept } from '@/lib/draft'
+import { Chips, Field, SaveBar } from './common'
+import { AmountPicks, AreaChips, nextOnEnter, Pick, Resumed, showFirstError } from './formKit'
 import { PasteForm } from './PasteForm'
 import { Photo } from './Photo'
 
@@ -46,29 +49,39 @@ function Thumb({ onRemove, children }: { onRemove: () => void; children: ReactNo
   )
 }
 
-export function PropertyForm({ property: p, onSaved }: { property?: Property; onSaved: (id: string) => void }) {
+type Props = { property?: Property; onSaved: (id: string) => void }
+
+export function PropertyForm(props: Props) {
+  // A new round gives every field a fresh start.
+  const [round, setRound] = useState(0)
+  return <PropertyFields key={round} {...props} onClear={() => { clearDraft('property'); setRound(round + 1) }} />
+}
+
+function PropertyFields({ property: p, onSaved, onClear }: Props & { onClear: () => void }) {
+  const draft = p ? undefined : 'property'
+  const [resumed] = useState(() => !p && hasDraft('property'))
   const { settings, properties } = useDb()
   const areas = settings.localities
-  const [name, setName] = useState(p?.name ?? '')
-  const [transaction, setTransaction] = useState<Transaction>(p?.transaction ?? 'buy')
-  const [locality, setLocality] = useState(p?.locality ?? '')
-  const [bhk, setBhk] = useState<number[]>(p ? [p.bhk] : [])
-  const [price, setPrice] = useState(p ? String(p.transaction === 'buy' ? p.price / 100_000 : p.price) : '')
-  const [status, setStatus] = useState<PropertyStatus>(p?.status ?? 'available')
-  const [parking, setParking] = useState(yesNo(p?.parking))
-  const [ready, setReady] = useState(yesNo(p?.readyToMove))
-  const [furnishing, setFurnishing] = useState<Furnishing | ''>(p?.furnishing ?? '')
-  const [carpet, setCarpet] = useState(String(p?.carpet ?? ''))
-  const [floor, setFloor] = useState(String(p?.floor ?? ''))
-  const [totalFloors, setTotalFloors] = useState(String(p?.totalFloors ?? ''))
-  const [landmark, setLandmark] = useState(p?.landmark ?? '')
-  const [mapLink, setMapLink] = useState(p?.mapLink ?? '')
-  const [ownerName, setOwnerName] = useState(p?.ownerName ?? '')
-  const [ownerPhone, setOwnerPhone] = useState(p?.ownerPhone ?? '')
-  const [brokerage, setBrokerage] = useState(p?.brokerage ?? '')
-  const [internalNotes, setInternalNotes] = useState(p?.internalNotes ?? '')
+  const [name, setName] = useKept(draft, 'name', p?.name ?? '')
+  const [transaction, setTransaction] = useKept<Transaction>(draft, 'transaction', p?.transaction ?? 'buy')
+  const [locality, setLocality] = useKept(draft, 'locality', p?.locality ?? '')
+  const [bhk, setBhk] = useKept<number[]>(draft, 'bhk', p ? [p.bhk] : [])
+  const [price, setPrice] = useKept(draft, 'price', p ? String(p.transaction === 'buy' ? p.price / 100_000 : p.price) : '')
+  const [status, setStatus] = useKept<PropertyStatus>(draft, 'status', p?.status ?? 'available')
+  const [parking, setParking] = useKept(draft, 'parking', yesNo(p?.parking))
+  const [ready, setReady] = useKept(draft, 'ready', yesNo(p?.readyToMove))
+  const [furnishing, setFurnishing] = useKept<Furnishing | ''>(draft, 'furnishing', p?.furnishing ?? '')
+  const [carpet, setCarpet] = useKept(draft, 'carpet', String(p?.carpet ?? ''))
+  const [floor, setFloor] = useKept(draft, 'floor', String(p?.floor ?? ''))
+  const [totalFloors, setTotalFloors] = useKept(draft, 'totalFloors', String(p?.totalFloors ?? ''))
+  const [landmark, setLandmark] = useKept(draft, 'landmark', p?.landmark ?? '')
+  const [mapLink, setMapLink] = useKept(draft, 'mapLink', p?.mapLink ?? '')
+  const [ownerName, setOwnerName] = useKept(draft, 'ownerName', p?.ownerName ?? '')
+  const [ownerPhone, setOwnerPhone] = useKept(draft, 'ownerPhone', p?.ownerPhone ?? '')
+  const [brokerage, setBrokerage] = useKept(draft, 'brokerage', p?.brokerage ?? '')
+  const [internalNotes, setInternalNotes] = useKept(draft, 'internalNotes', p?.internalNotes ?? '')
   const [errors, setErrors] = useState<Record<string, string>>({})
-  const [deposit, setDeposit] = useState(String(p?.deposit ?? ''))
+  const [deposit, setDeposit] = useKept(draft, 'deposit', String(p?.deposit ?? ''))
   const [showMore, setShowMore] = useState(!!p)
   /** Every photo, saved or new, in the order shown. The first is the main one. */
   const [order, setOrder] = useState(p?.photoIds ?? [])
@@ -101,6 +114,14 @@ export function PropertyForm({ property: p, onSaved }: { property?: Property; on
     return missing.length ? `Please add: ${missing.join(', ')}.` : 'Form filled. Check it, then save.'
   }
 
+  // Societies already saved that match what is being typed, so one is not spelt two ways.
+  const typed = name.trim().toLowerCase()
+  const suggestions = typed && !p
+    ? [...new Map(properties.map((x) => [x.name, x])).values()]
+        .filter((x) => x.name.toLowerCase().includes(typed) && x.name.toLowerCase() !== typed)
+        .slice(0, 4)
+    : []
+
   async function addPhotos(e: ChangeEvent<HTMLInputElement>) {
     const files = [...(e.target.files ?? [])]
     e.target.value = ''
@@ -123,7 +144,10 @@ export function PropertyForm({ property: p, onSaved }: { property?: Property; on
   const sameOwner = properties.filter((x) => x.id !== p?.id && digits && normalizePhone(x.ownerPhone ?? '') === digits)
   const rupees = Math.round(Number(price) * (transaction === 'buy' ? 100_000 : 1))
 
-  async function submit(e: FormEvent) {
+  const twins = sameFlats({ id: p?.id, name, locality, bhk: bhk[0], price: rupees, transaction }, properties)
+
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    const form = e.currentTarget
     e.preventDefault()
     const next: Record<string, string> = {}
     if (!name.trim()) next.name = 'Enter the society or a label.'
@@ -133,7 +157,7 @@ export function PropertyForm({ property: p, onSaved }: { property?: Property; on
     if (mapLink.trim() && !mapUrl(mapLink)) next.map = 'Paste a link that starts with https://'
     setErrors(next)
     if (next.map) setShowMore(true)
-    if (Object.keys(next).length) return
+    if (Object.keys(next).length) return showFirstError(form)
     setBusy(true)
     try {
       await Promise.all(added.filter((a) => order.includes(a.id)).map((a) => putPhoto(a.id, a.blob)))
@@ -143,6 +167,7 @@ export function PropertyForm({ property: p, onSaved }: { property?: Property; on
       return
     }
     for (const id of p?.photoIds ?? []) if (!order.includes(id)) void deletePhoto(id).catch(() => {})
+    clearDraft('property')
     onSaved(
       saveProperty({
         ...p,
@@ -174,21 +199,35 @@ export function PropertyForm({ property: p, onSaved }: { property?: Property; on
   }
 
   return (
-    <form onSubmit={submit} className="space-y-4" noValidate>
+    <form onSubmit={submit} onKeyDown={nextOnEnter} className="space-y-4" noValidate>
+      {resumed && <Resumed onClear={onClear} />}
       {!p && <PasteForm who="owner" blank={ownerForm(signature(settings))} onFill={fill} />}
       <Field label="Society or listing label" error={errors.name}>
-        <Input value={name} onChange={(e) => setName(e.target.value)} />
+        <Input value={name} onChange={(e) => setName(e.target.value)} autoCapitalize="words" enterKeyHint="next" />
       </Field>
+      {suggestions.length > 0 && (
+        <div role="group" aria-label="Societies you have used" className="flex flex-wrap gap-2">
+          {suggestions.map((x) => (
+            <Pick key={x.name} on={false} onClick={() => { setName(x.name); if (!locality) setLocality(x.locality) }}>{x.name}</Pick>
+          ))}
+        </div>
+      )}
       <Chips single label="For" value={[transaction]} options={[['buy', 'Sale'], ['rent', 'Rent']]}
         onChange={([t]) => { setTransaction(t); setPrice('') }} />
-      <Chips single label="Locality" value={locality ? [locality] : []} error={errors.locality}
-        options={areas.map((l) => [l, l] as const)} onChange={([l]) => setLocality(l)} />
+      <AreaChips single label="Locality" value={locality ? [locality] : []} error={errors.locality} onChange={([l]) => setLocality(l)} />
       <Chips single label="BHK" value={bhk} onChange={setBhk} error={errors.bhk}
         options={[[1, '1'], [2, '2'], [3, '3'], [4, '4']]} />
       <Field label={transaction === 'buy' ? 'Asking price (₹ lakh)' : 'Monthly rent (₹)'} error={errors.price}>
         <Input type="number" inputMode="decimal" min="0" value={price} onChange={(e) => setPrice(e.target.value)} />
         {rupees > 0 && <span className="text-sm text-muted-foreground">{formatInr(rupees)}</span>}
       </Field>
+      <AmountPicks transaction={transaction} value={price} onPick={setPrice} />
+      {twins.length > 0 && (
+        <p role="status" className="rounded-2xl bg-[#fdefcf] px-4 py-2 text-sm font-semibold text-[#7a4f00]">
+          You may already have this flat: {twins[0].name}, {twins[0].bhk} BHK at {formatPrice(twins[0])}
+          {twins[0].status !== 'available' && ` (${statusLabel[twins[0].status].toLowerCase()})`}.
+        </p>
+      )}
       <div className="grid grid-cols-2 gap-3">
         <YesNo label="Parking" value={parking} onChange={setParking} />
         <YesNo label="Ready to move" value={ready} onChange={setReady} />
@@ -214,7 +253,7 @@ export function PropertyForm({ property: p, onSaved }: { property?: Property; on
                     ? <img src={fresh.url} alt="" className="size-20 rounded-2xl object-cover" />
                     : <Photo id={id} alt="" className="size-20 rounded-2xl" />}
                 </button>
-                {i < 3 && (
+                {i < 10 && (
                   <span className="pointer-events-none absolute bottom-1 left-1 rounded-full bg-primary px-2 py-0.5 text-[11px] font-bold text-primary-foreground">
                     {i ? i + 1 : 'Main'}
                   </span>
@@ -228,7 +267,7 @@ export function PropertyForm({ property: p, onSaved }: { property?: Property; on
             <input type="file" accept="image/*" multiple className="sr-only" onChange={addPhotos} />
           </label>
         </div>
-        {order.length > 1 && <p className="text-[13px] text-muted-foreground">Tap a photo to make it the main one. The first 3 go on the WhatsApp picture.</p>}
+        {order.length > 1 && <p className="text-sm text-muted-foreground">Tap a photo to make it the main one. Customers get the first 10, with the first 3 on the cover.</p>}
         {photoError && <p role="alert" className="text-sm text-destructive">{photoError}</p>}
       </div>
 
@@ -257,7 +296,7 @@ export function PropertyForm({ property: p, onSaved }: { property?: Property; on
           <Input value={mapLink} onChange={(e) => setMapLink(e.target.value)} placeholder="In Maps: Share, then Copy link" />
         </Field>
         <p className="border-t pt-3 text-sm font-medium">Private: never shared with customers</p>
-        <Field label="Owner name"><Input value={ownerName} onChange={(e) => setOwnerName(e.target.value)} /></Field>
+        <Field label="Owner name"><Input value={ownerName} onChange={(e) => setOwnerName(e.target.value)} autoCapitalize="words" enterKeyHint="next" /></Field>
         <Field label="Owner phone"><Input type="tel" value={ownerPhone} onChange={(e) => setOwnerPhone(e.target.value)} /></Field>
         {sameOwner.length > 0 && (
           <p role="status" className="text-sm font-semibold text-[#7a4f00]">
@@ -267,7 +306,9 @@ export function PropertyForm({ property: p, onSaved }: { property?: Property; on
         <Field label="Brokerage"><Input value={brokerage} onChange={(e) => setBrokerage(e.target.value)} /></Field>
         <Field label="Internal notes"><Textarea value={internalNotes} onChange={(e) => setInternalNotes(e.target.value)} /></Field>
       </details>
-      <Button type="submit" className="h-11 w-full" disabled={busy}>Save and find customers</Button>
+      <SaveBar>
+        <Button type="submit" className="h-11 w-full" disabled={busy}>Save and find customers</Button>
+      </SaveBar>
     </form>
   )
 }

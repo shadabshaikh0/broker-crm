@@ -1,4 +1,6 @@
+import { UserRound } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { Link, useLocation } from 'react-router-dom'
 import { Badge } from '@/components/ui/badge'
 import { Card } from '@/components/ui/card'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
@@ -58,24 +60,38 @@ export function Page(props: {
   action?: ReactNode
   children: ReactNode
 }) {
+  const tab = ['/', '/leads', '/properties', '/follow-ups'].includes(useLocation().pathname)
   return (
     <div className="stagger space-y-4">
       <header className="hero -mx-4 -mt-4 flex items-center justify-between gap-3 rounded-b-[22px] bg-primary px-5 pt-7 pb-5 text-primary-foreground md:mx-0 md:mt-0 md:rounded-[22px]">
         <div className="min-w-0">
-          {props.eyebrow && <p className="text-[13px] text-(--hero-sub)">{props.eyebrow}</p>}
+          {props.eyebrow && <p className="text-sm text-(--hero-sub)">{props.eyebrow}</p>}
           <h1 className="text-[28px] leading-tight font-bold">{props.title}</h1>
-          {props.subtitle && <p className="mt-1.5 text-[13px] text-(--hero-sub)">{props.subtitle}</p>}
+          {props.subtitle && <p className="mt-1.5 text-sm text-(--hero-sub)">{props.subtitle}</p>}
         </div>
-        {props.action && (
-          <div className="shrink-0 [&_[data-slot=button]]:border-transparent [&_[data-slot=button]]:bg-white [&_[data-slot=button]]:px-4 [&_[data-slot=button]]:font-bold [&_[data-slot=button]]:text-primary">
-            {props.action}
-          </div>
-        )}
+        <div className="flex shrink-0">
+          {tab && (
+            <Link to="/profile" aria-label="Profile and settings"
+              className="press grid size-11 shrink-0 place-items-center rounded-full bg-white/15 md:hidden">
+              <UserRound className="size-5" aria-hidden />
+            </Link>
+          )}
+          {props.action && (
+            <div className="shrink-0 [&_[data-slot=button]]:border-transparent [&_[data-slot=button]]:bg-white [&_[data-slot=button]]:px-4 [&_[data-slot=button]]:font-bold [&_[data-slot=button]]:text-primary">
+              {props.action}
+            </div>
+          )}
+        </div>
       </header>
       {props.children}
     </div>
   )
 }
+
+/** Keeps a long form's Save button in reach. */
+export const SaveBar = ({ children }: { children: ReactNode }) => (
+  <div className="sticky bottom-0 z-10 -mx-4 -mb-8 border-t bg-popover px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">{children}</div>
+)
 
 export const Empty = ({ children }: { children: ReactNode }) => (
   <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">{children}</p>

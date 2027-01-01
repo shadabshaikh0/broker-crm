@@ -50,7 +50,7 @@ export function VisitPanel({ lead, property, onDone }: { lead: Lead; property: P
           </div>
         )}
         {!ownerPhone && (
-          <p className="text-[13px] text-muted-foreground">Add the owner's number to this flat to message them too.</p>
+          <p className="text-sm text-muted-foreground">Add the owner's number to this flat to message them too.</p>
         )}
         <Button variant="ghost" className="w-full" onClick={onDone}>Done</Button>
       </div>

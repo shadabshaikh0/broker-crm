@@ -46,7 +46,7 @@ export function PasteForm(props: {
         <span className="grid size-11 shrink-0 place-items-center rounded-full bg-card text-primary"><MessageCircle className="size-5" aria-hidden /></span>
         <span className="min-w-0 flex-1">
           <span className="block text-base font-bold">Let the {props.who} fill it</span>
-          <span className="block text-[13px] text-muted-foreground">Send questions on WhatsApp, paste the answers here</span>
+          <span className="block text-sm text-muted-foreground">Send questions on WhatsApp, paste the answers here</span>
         </span>
         <ChevronDown className={cn('size-5 shrink-0 transition-transform', open && 'rotate-180')} aria-hidden />
       </button>
@@ -55,7 +55,7 @@ export function PasteForm(props: {
         <ol className="space-y-5 px-4 pb-4">
           <Step number={1} title={`Send these questions to the ${props.who}`}>
             {/* Exactly what they will receive, so nothing about it is a surprise. */}
-            <p aria-label="The message they get" className="rounded-2xl rounded-tl-sm bg-card p-3 text-[13px] whitespace-pre-line">
+            <p aria-label="The message they get" className="rounded-2xl rounded-tl-sm bg-card p-3 text-sm whitespace-pre-line">
               {props.blank.replace(/\*/g, '').replace(/: $/gm, ': ___')}
             </p>
             <Button asChild className="h-11 w-full font-bold">
@@ -65,10 +65,10 @@ export function PasteForm(props: {
               </a>
             </Button>
             <Button type="button" variant="ghost" className="h-11 w-full" onClick={copy}>Or copy the questions</Button>
-            {copied && <p role="status" className="text-[13px] font-semibold">{copied}</p>}
+            {copied && <p role="status" className="text-sm font-semibold">{copied}</p>}
           </Step>
           <Step number={2} title="Copy their reply">
-            <p className="text-[13px] text-muted-foreground">
+            <p className="text-sm text-muted-foreground">
               When they answer, press and hold their message in WhatsApp, then tap Copy.
             </p>
           </Step>
@@ -87,7 +87,7 @@ export function PasteForm(props: {
           </Step>
         </ol>
       )}
-      <p className="border-t border-card px-4 py-2 text-center text-[13px] text-muted-foreground">Or type the details yourself below</p>
+      <p className="border-t border-card px-4 py-2 text-center text-sm text-muted-foreground">Or type the details yourself below</p>
     </div>
   )
 }

@@ -12,6 +12,7 @@ import { Reaction, setReaction } from '@/components/Reaction'
 import { SharePanel } from '@/components/SharePanel'
 import { StatusBand } from '@/components/StatusCard'
 import { Button } from '@/components/ui/button'
+import { offerUndo } from '@/components/Undo'
 import { touchProperty, useDb } from '@/data/store'
 import { formatPrice } from '@/domain/format'
 import { matchesForProperty, recentDrop, type MatchKind } from '@/domain/matching'
@@ -60,12 +61,15 @@ export function PropertyDetail() {
         <ContactButtons phone={property.ownerPhone} who="owner" />
         {property.status === 'available' && (
           <Button variant={isUnchecked(property) ? 'default' : 'outline'}
-            onClick={() => touchProperty(property.id, { verifiedAt: new Date().toISOString() })}>
+            onClick={() => {
+              touchProperty(property.id, { verifiedAt: new Date().toISOString() })
+              offerUndo('Marked as still available', () => touchProperty(property.id, { verifiedAt: property.verifiedAt }))
+            }}>
             <Check aria-hidden /> Still available
           </Button>
         )}
       </ActionRow>
-      <p className="text-center text-[13px] text-muted-foreground">
+      <p className="text-center text-sm text-muted-foreground">
         Availability last checked: {property.verifiedAt ? formatDue(property.verifiedAt) : 'never'}
       </p>
       {drop && (
