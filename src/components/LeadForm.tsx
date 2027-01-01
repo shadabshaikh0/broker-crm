@@ -5,9 +5,11 @@ import { NativeSelect } from '@/components/ui/native-select'
 import { Textarea } from '@/components/ui/textarea'
 import { saveLead, useDb } from '@/data/store'
 import { formatInr } from '@/domain/format'
+import { customerForm, parseRequirement } from '@/domain/forms'
 import type { Furnishing, Lead, Strictness, Transaction } from '@/domain/types'
-import { normalizePhone } from '@/domain/whatsapp'
+import { normalizePhone, signature } from '@/domain/whatsapp'
 import { Chips, Field } from './common'
+import { PasteForm } from './PasteForm'
 
 /** Buy budgets are typed in lakh, rents in rupees. */
 const unit = (t: Transaction) => (t === 'buy' ? 100_000 : 1)
@@ -22,7 +24,8 @@ function Rule({ value, onChange }: { value: Strictness; onChange: (v: Strictness
 }
 
 export function LeadForm({ lead, onSaved }: { lead?: Lead; onSaved: (id: string) => void }) {
-  const areas = useDb().settings.localities
+  const { settings, leads } = useDb()
+  const areas = settings.localities
   const r = lead?.requirement
   const [name, setName] = useState(lead?.name ?? '')
   const [phone, setPhone] = useState(lead ? `+${lead.phone}` : '')
@@ -44,11 +47,37 @@ export function LeadForm({ lead, onSaved }: { lead?: Lead; onSaved: (id: string)
   const [notes, setNotes] = useState(lead?.notes ?? '')
   const [errors, setErrors] = useState<Record<string, string>>({})
 
+  const [showMore, setShowMore] = useState(!!lead)
   const maxRupees = Math.round(Number(max) * unit(transaction))
+  const digits = normalizePhone(phone)
+  const twin = leads.find((l) => l.id !== lead?.id && digits && normalizePhone(l.phone) === digits)
+
+  /** Replaces the fields with what the reply says. The broker checks before saving. */
+  function fill(reply: string) {
+    const r = parseRequirement(reply, areas)
+    const t = r.transaction ?? 'buy'
+    setName(r.name ?? '')
+    setPhone(r.phone ?? '')
+    setTransaction(t)
+    setLocalities(r.localities)
+    setBhks(r.bhks)
+    setMax(r.maxBudget ? String(r.maxBudget / unit(t)) : '')
+    setMin('')
+    setParking(r.parking ?? false)
+    setReady(r.readyToMove ?? false)
+    setNotes(reply.trim())
+    setErrors({})
+    setShowMore(true)
+    const missing = [!r.name && 'name', !r.phone && 'mobile number', !r.localities.length && 'area',
+      !r.bhks.length && 'BHK', !r.maxBudget && 'budget'].filter(Boolean)
+    return [
+      missing.length ? `Please add: ${missing.join(', ')}.` : 'Form filled. Check it, then save.',
+      r.otherAreas ? `Not in your areas: ${r.otherAreas}. Add them in Settings if you deal there.` : '',
+    ].filter(Boolean).join(' ')
+  }
 
   function submit(e: FormEvent) {
     e.preventDefault()
-    const digits = normalizePhone(phone)
     const next: Record<string, string> = {}
     if (!name.trim()) next.name = 'Enter a name.'
     if (!digits) next.phone = 'Enter a 10-digit mobile, or + and the country code.'
@@ -91,12 +120,14 @@ export function LeadForm({ lead, onSaved }: { lead?: Lead; onSaved: (id: string)
 
   return (
     <form onSubmit={submit} className="space-y-4" noValidate>
+      {!lead && <PasteForm who="customer" blank={customerForm(signature(settings))} onFill={fill} />}
       <Field label="Name" error={errors.name}>
         <Input value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" />
       </Field>
       <Field label="Mobile number" error={errors.phone}>
         <Input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} autoComplete="off" />
       </Field>
+      {twin && <p role="status" className="text-sm font-semibold text-[#7a4f00]">You already have {twin.name} with this number.</p>}
       <Chips single label="Looking to" value={[transaction]}
         options={[['buy', 'Buy'], ['rent', 'Rent']]}
         onChange={([t]) => { setTransaction(t); setMax(''); setMin('') }} />
@@ -109,7 +140,7 @@ export function LeadForm({ lead, onSaved }: { lead?: Lead; onSaved: (id: string)
         {maxRupees > 0 && <span className="text-sm text-muted-foreground">{formatInr(maxRupees)}</span>}
       </Field>
 
-      <details className="space-y-4 rounded-lg border p-3" open={!!lead}>
+      <details className="space-y-4 rounded-lg border p-3" open={showMore} onToggle={(e) => setShowMore(e.currentTarget.open)}>
         <summary className="cursor-pointer text-sm font-medium">Additional details</summary>
         <label className="flex min-h-10 items-center gap-2 text-sm">
           <input type="checkbox" checked={strictBudget} onChange={(e) => setStrictBudget(e.target.checked)} />
