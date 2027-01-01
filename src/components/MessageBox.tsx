@@ -5,7 +5,8 @@ import { whatsappUrl } from '@/domain/whatsapp'
 
 /** Editable draft with Open WhatsApp and Copy. */
 export function MessageBox(props: {
-  phone: string
+  /** Left out when the broker picks the chat in WhatsApp. */
+  phone?: string
   initial: string
   onOpened?: () => void
   openLabel?: string

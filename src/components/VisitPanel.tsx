@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { newId, saveFollowUp, touchLead, useDb } from '@/data/store'
 import type { Lead, Property } from '@/domain/types'
-import { signature, visitMessage } from '@/domain/whatsapp'
+import { normalizePhone, ownerVisitMessage, signature, visitMessage } from '@/domain/whatsapp'
 import { inDays, toLocalInput } from '@/lib/dates'
 import { Field } from './common'
 import { MessageBox } from './MessageBox'
@@ -12,6 +12,8 @@ export function VisitPanel({ lead, property, onDone }: { lead: Lead; property: P
   const { settings } = useDb()
   const [when, setWhen] = useState(toLocalInput(inDays(1)))
   const [booked, setBooked] = useState('')
+  const [to, setTo] = useState<'customer' | 'owner'>('customer')
+  const ownerPhone = normalizePhone(property.ownerPhone ?? '') ? property.ownerPhone : undefined
 
   function book(e: FormEvent) {
     e.preventDefault()
@@ -25,8 +27,31 @@ export function VisitPanel({ lead, property, onDone }: { lead: Lead; property: P
   if (booked)
     return (
       <div className="space-y-3">
-        <p className="text-sm font-medium">Visit booked. Send {lead.name} the confirmation:</p>
-        <MessageBox phone={lead.phone} initial={visitMessage(lead.name, property, booked, signature(settings))} />
+        <p className="text-sm font-medium">
+          {ownerPhone ? 'Visit booked. Tell both of them:' : `Visit booked. Send ${lead.name} the confirmation:`}
+        </p>
+        {ownerPhone && (
+          <div className="grid grid-cols-2 gap-2">
+            {([['customer', lead.name], ['owner', 'Owner']] as const).map(([key, label]) => (
+              <Button key={key} className="h-11 min-w-0" variant={to === key ? 'default' : 'outline'} aria-pressed={to === key}
+                onClick={() => setTo(key)}>
+                <span className="truncate">{label}</span>
+              </Button>
+            ))}
+          </div>
+        )}
+        {/* Both stay mounted, so an edited draft survives switching. */}
+        <div hidden={to !== 'customer'}>
+          <MessageBox phone={lead.phone} initial={visitMessage(lead.name, property, booked, signature(settings))} />
+        </div>
+        {ownerPhone && (
+          <div hidden={to !== 'owner'}>
+            <MessageBox phone={ownerPhone} initial={ownerVisitMessage(property, booked, signature(settings))} />
+          </div>
+        )}
+        {!ownerPhone && (
+          <p className="text-[13px] text-muted-foreground">Add the owner's number to this flat to message them too.</p>
+        )}
         <Button variant="ghost" className="w-full" onClick={onDone}>Done</Button>
       </div>
     )

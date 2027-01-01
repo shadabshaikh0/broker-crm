@@ -36,8 +36,18 @@ export interface Lead {
   notes?: string
   lastContactAt?: string
   matchesSeenAt?: string
+  /** What the customer said about a flat, by property id. */
+  reactions?: Record<string, Reaction>
   createdAt: string
   updatedAt: string
+}
+
+export interface Reaction {
+  verdict: 'liked' | 'rejected'
+  reason?: string
+  /** What the flat cost when they said it. */
+  price: number
+  at: string
 }
 
 export interface Property {
@@ -66,6 +76,8 @@ export interface Property {
   amenities?: string[]
   verifiedAt?: string
   photoIds?: string[]
+  /** Set when the price is lowered. done: the broker has dealt with it. */
+  priceDrop?: { from: number; at: string; done?: boolean }
   // Private: never copied into customer-facing text.
   ownerName?: string
   ownerPhone?: string

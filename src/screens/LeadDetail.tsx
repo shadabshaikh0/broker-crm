@@ -6,6 +6,7 @@ import { Empty, KindBadge, Page, Panel, Row, stageLabel } from '@/components/com
 import { FollowUpForm } from '@/components/FollowUpForm'
 import { FollowUpRow } from '@/components/FollowUpRow'
 import { LeadForm } from '@/components/LeadForm'
+import { Reaction, setReaction } from '@/components/Reaction'
 import { Photo } from '@/components/Photo'
 import { VisitButton } from '@/components/VisitButton'
 import { VisitPanel } from '@/components/VisitPanel'
@@ -50,6 +51,10 @@ export function LeadDetail() {
   const r = lead.requirement
   const tasks = followUps.filter((f) => f.leadId === lead.id && !f.done)
   const history = logs.filter((l) => l.leadId === lead.id)
+  // Turned down flats that are no longer among the matches.
+  const turnedDown = properties.filter(
+    (p) => lead.reactions?.[p.id]?.verdict === 'rejected' && !matches.some((m) => m.property.id === p.id),
+  )
 
   return (
     <Page
@@ -105,6 +110,7 @@ export function LeadDetail() {
                   <span className="block text-[13px] text-muted-foreground">{reasons.join(', ')}</span>
                 </Link>
                 </div>
+                <Reaction lead={lead} property={p} />
                 <VisitButton followUps={followUps} leadId={lead.id} propertyId={p.id} onBook={() => setVisitFor(p.id)} />
               </Row>
             ))}
@@ -124,6 +130,16 @@ export function LeadDetail() {
         <Button variant="outline" onClick={() => setPanel('followup')}>Schedule</Button>
       </div>
       {tasks.length ? tasks.map((f) => <FollowUpRow key={f.id} f={f} />) : <Empty>Nothing scheduled.</Empty>}
+
+      {turnedDown.length > 0 && <h2 className="font-semibold">Not interested</h2>}
+      {turnedDown.map((p) => (
+        <div key={p.id} className="flex items-center justify-between gap-2 text-sm">
+          <Link to={`/properties/${p.id}`} className="min-w-0 text-muted-foreground">
+            {p.name} · {lead.reactions![p.id].reason}
+          </Link>
+          <Button variant="ghost" aria-label={`Undo for ${p.name}`} onClick={() => setReaction(lead, p)}>Undo</Button>
+        </div>
+      ))}
 
       {history.length > 0 && <h2 className="font-semibold">Shared</h2>}
       {history.map((h) => (
