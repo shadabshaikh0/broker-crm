@@ -38,5 +38,5 @@ With only these non-sensitive permissions, Google's pages indicate no review is 
 - Sign-in lasts 30 days from the last use. **While the Google app is in Testing, it ends after 7 days.**
 - Changing `COOKIE_KEY` signs everyone out.
 - "Sign out" saves to Drive first, then removes the records from the phone. Brokers still need a screen lock.
-- Photos are saved to a "Broker CRM photos" folder in the broker's Drive. A removed photo goes to the Drive bin.
+- Photos are saved to a "BrokerNote photos" folder in the broker's Drive. A removed photo goes to the Drive bin.
 - The app overwrites the Sheet. Typing in the Sheet does not change the app.

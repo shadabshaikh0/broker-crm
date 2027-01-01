@@ -19,8 +19,9 @@ export function Welcome() {
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-6 p-6">
       <div>
-        <h1 className="text-3xl font-bold text-primary">Broker CRM</h1>
-        <p className="mt-1 text-lg font-bold">Stop searching old chats and sheets.</p>
+        <h1 className="text-3xl font-bold text-primary">BrokerNote</h1>
+        <p className="font-semibold text-primary">Free CRM for property brokers</p>
+        <p className="mt-2 text-lg font-bold">Stop searching old chats and sheets.</p>
         <p className="text-muted-foreground">Your customers and flats, in one place.</p>
       </div>
       <ul className="space-y-3">

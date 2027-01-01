@@ -1,4 +1,4 @@
-# Broker CRM
+# BrokerNote
 
 A mobile-first CRM for independent property brokers that **stores no customer data on its own servers**. Each broker's records live on their phone and, if they sign in, in their own Google Sheet and Drive.
 

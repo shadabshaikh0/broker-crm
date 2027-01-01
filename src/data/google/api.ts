@@ -1,6 +1,8 @@
 import { TAB_NAMES, type Tabs } from '@/domain/sheet'
 
-const FILE_NAME = 'Broker CRM data'
+const FILE_NAME = 'BrokerNote data'
+/** What the files were called before the app was renamed. They are still found and used. */
+const OLD_FILE_NAME = 'Broker CRM data'
 const SHEETS = 'https://sheets.googleapis.com/v4/spreadsheets'
 
 export class GoogleError extends Error {
@@ -24,7 +26,7 @@ async function call<T>(token: string, url: string, body?: unknown, method = body
 
 /** With the drive.file permission, only files this app created are visible. */
 export async function findSheet(token: string): Promise<string | undefined> {
-  const q = `name='${FILE_NAME}' and mimeType='application/vnd.google-apps.spreadsheet' and trashed=false`
+  const q = `(name='${FILE_NAME}' or name='${OLD_FILE_NAME}') and mimeType='application/vnd.google-apps.spreadsheet' and trashed=false`
   const url = `https://www.googleapis.com/drive/v3/files?orderBy=modifiedTime desc&fields=files(id)&q=${encodeURIComponent(q)}`
   return (await call<{ files: { id: string }[] }>(token, url)).files[0]?.id
 }
@@ -83,7 +85,8 @@ export async function writeTabs(token: string, id: string, tabs: Tabs, stamp: st
 }
 
 const DRIVE = 'https://www.googleapis.com/drive/v3/files'
-const FOLDER_NAME = 'Broker CRM photos'
+const FOLDER_NAME = 'BrokerNote photos'
+const OLD_FOLDER_NAME = 'Broker CRM photos'
 const FOLDER = 'application/vnd.google-apps.folder'
 /** Marks the files this app uploaded as photos. */
 const MARK = { brokerCrm: 'photo' }
@@ -105,7 +108,7 @@ export async function listPhotos(token: string): Promise<Map<string, string>> {
 }
 
 export async function photoFolder(token: string): Promise<string> {
-  const q = `name='${FOLDER_NAME}' and mimeType='${FOLDER}' and trashed=false`
+  const q = `(name='${FOLDER_NAME}' or name='${OLD_FOLDER_NAME}') and mimeType='${FOLDER}' and trashed=false`
   const found = (await call<{ files: { id: string }[] }>(token, search(q))).files[0]
   return found?.id ?? (await call<{ id: string }>(token, DRIVE, { name: FOLDER_NAME, mimeType: FOLDER })).id
 }

@@ -42,7 +42,7 @@ async function google(input: string, init?: RequestInit) {
   if (init?.method === 'PATCH') return (drive.get(url.split('/files/')[1])!.binned = true, reply({}))
   if (url.includes('brokerCrm'))
     return reply({ files: [...drive].filter(([, f]) => !f.binned).map(([id, f]) => ({ id, name: f.name })) })
-  if (url.includes("name='Broker CRM photos'")) return reply({ files: [] })
+  if (url.includes("name='BrokerNote photos'")) return reply({ files: [] })
   if (url.endsWith('/drive/v3/files')) return reply({ id: 'folder' })
   if (url.includes('/drive/v3/files')) return reply({ files: file ? [{ id: file }] : [] })
   if (url.endsWith('/v4/spreadsheets')) return reply({ spreadsheetId: (file = 'sheet1') })
