@@ -1,5 +1,6 @@
 import { BellRing, Search, Send, ShieldCheck, Sparkles, WifiOff } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { VideoLink } from '@/components/VideoLink'
 import { signIn, useSync } from '@/data/google/sync'
 import { resetDemo, startEmpty } from '@/data/store'
 
@@ -24,6 +25,7 @@ export function Welcome() {
         <p className="mt-2 text-lg font-bold">Stop searching old chats and sheets.</p>
         <p className="text-muted-foreground">Your customers and flats, in one place.</p>
       </div>
+      <VideoLink />
       <ul className="space-y-3">
         {reasons.map(([Icon, title, text]) => (
           <li key={title} className="flex items-center gap-3">
